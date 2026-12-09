@@ -621,7 +621,7 @@ p {
 .lesson-thumb {
   height: 135px;
   border-radius: 11px;
-  background: color-mix(in srgb, var(--accent) 22%, white);
+  background: color-mix(in srgb, var(--accent) 40%, white);
   position: relative;
   overflow: hidden;
 }
