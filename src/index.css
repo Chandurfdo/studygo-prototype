@@ -929,6 +929,19 @@ p {
   color: var(--ink);
   font-size: 12px;
 }
+.subpart-header-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.button.quiz-button {
+  height: auto;
+  color: var(--primary);
+}
+.button.quiz-button:hover {
+  background: #f8f9ff;
+  border-color: #aeb9f4;
+}
 .subpart-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -944,23 +957,6 @@ p {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.quiz-row {
-  position: relative;
-  margin-top: 12px;
-}
-.quiz-row::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -18px;
-  border-top: 1px dashed #d8dce6;
-}
-.quiz-row-meta {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 12px;
 }
 .status-filter {
   display: inline-flex;

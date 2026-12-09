@@ -1110,11 +1110,20 @@ function SubpartsPage({
             <h1>Lesson subparts</h1>
             <p>Build and organise the learning journey for this lesson.</p>
           </div>
-          <div className="lesson-meta">
-            <Icon name="clock" />
-            <span>
-              <strong>{lesson.hours} hours</strong> allocated
-            </span>
+          <div className="subpart-header-actions">
+            <div className="lesson-meta">
+              <Icon name="clock" />
+              <span>
+                <strong>{lesson.hours} hours</strong> allocated
+              </span>
+            </div>
+            <button
+              className="button secondary quiz-button"
+              onClick={openQuiz}
+              aria-label="Open lesson quiz"
+            >
+              <Icon name="quiz" size={16} /> Lesson quiz →
+            </button>
           </div>
         </div>
         <div className="subpart-layout">
@@ -1159,18 +1168,6 @@ function SubpartsPage({
                 </div>
               </button>
             ))}
-            <button className="subpart-row quiz-row" onClick={openQuiz}>
-              <span className="subpart-index">
-                <Icon name="quiz" size={20} />
-              </span>
-              <div>
-                <h3>Lesson quiz</h3>
-                <p className="quiz-row-meta">{demoData.questions.length} questions</p>
-              </div>
-              <div className="subpart-version">
-                <StatusBadge status="Draft" />
-              </div>
-            </button>
           </div>
         </div>
       </main>
