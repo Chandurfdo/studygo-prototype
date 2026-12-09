@@ -1106,8 +1106,7 @@ function SubpartsPage({
       <main className="page narrow">
         <div className="section-title">
           <div>
-            <p className="eyebrow">LESSON CONTENT</p>
-            <h1>Lesson subparts</h1>
+            <h1>Lesson content</h1>
             <p>Build and organise the learning journey for this lesson.</p>
           </div>
           <div className="subpart-header-actions">
