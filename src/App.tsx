@@ -1143,7 +1143,6 @@ function SubpartsPage({
                   <h3>{s.title.replace(/^Subpart \d+ – /, "")}</h3>
                 </div>
                 <div className="subpart-version">
-                  <span className="version-number">Version {s.versions[0].number}</span>
                   <StatusBadge status={s.status} />
                 </div>
               </button>
