@@ -162,9 +162,14 @@ const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
 };
 
 function StatusBadge({ status }: { status: Status | string }) {
+  const cls = status.toLowerCase().replaceAll(" ", "-").replaceAll("–", "");
+  const unpublished = status === "Edited – unpublished changes";
   return (
-    <span className={`status ${status.toLowerCase().replaceAll(" ", "-").replaceAll("–", "")}`}>
-      {status}
+    <span className={`status ${cls}`}>
+      {status === "Published" && <Icon name="check" size={13} />}
+      {status === "Draft" && <Icon name="edit" size={12} />}
+      {unpublished && <span className="status-dot" aria-hidden="true" />}
+      {unpublished ? "Unpublished changes" : status}
     </span>
   );
 }
@@ -1128,7 +1133,11 @@ function SubpartsPage({
               </p>
             )}
             {shown.map(({ s, i }: any) => (
-              <button className="subpart-row" key={s.id} onClick={() => openEditor(s.id)}>
+              <button
+                className={`subpart-row ${s.status === "Published" ? "is-published" : "is-draft"}`}
+                key={s.id}
+                onClick={() => openEditor(s.id)}
+              >
                 <span className="subpart-index">{String(i + 1).padStart(2, "0")}</span>
                 <div>
                   <h3>{s.title.replace(/^Subpart \d+ – /, "")}</h3>
