@@ -1,0 +1,3127 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { demoData, Status } from "./data";
+import mathsPattern from "./assets/maths-pattern.png";
+import sciencePattern from "./assets/science-pattern.png";
+import authPhoto from "./assets/auth-classroom.jpg";
+
+type Screen =
+  | "auth"
+  | "grades"
+  | "dashboard"
+  | "subject"
+  | "subparts"
+  | "editor"
+  | "quiz"
+  | "progress";
+type Lesson = { id: string; title: string; topic: number; status: Status; hours: number };
+type Question = (typeof demoData.questions)[number];
+type Role = "Teacher" | "Student";
+type User = { name: string; email: string; phone: string; role: Role };
+// Selected grade, read by every breadcrumb so the path always starts with "Grade X".
+const GradeContext = createContext(8);
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("") || "U";
+
+const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
+  const paths: Record<string, React.ReactNode> = {
+    chevron: <path d="m7 10 5 5 5-5" />,
+    left: (
+      <>
+        <path d="m15 18-6-6 6-6" />
+        <path d="M9 12h10" />
+      </>
+    ),
+    plus: (
+      <>
+        <path d="M12 5v14" />
+        <path d="M5 12h14" />
+      </>
+    ),
+    close: (
+      <>
+        <path d="m6 6 12 12" />
+        <path d="m18 6-12 12" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </>
+    ),
+    users: (
+      <>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+      </>
+    ),
+    book: (
+      <>
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+      </>
+    ),
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </>
+    ),
+    expand: (
+      <>
+        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+      </>
+    ),
+    send: (
+      <>
+        <path d="m22 2-7 20-4-9-9-4Z" />
+        <path d="M22 2 11 13" />
+      </>
+    ),
+    check: <path d="m5 12 4 4L19 6" />,
+    edit: (
+      <>
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+      </>
+    ),
+    chart: (
+      <>
+        <path d="M4 19V9M10 19V5M16 19v-7M22 19V3" />
+      </>
+    ),
+    upload: (
+      <>
+        <path d="M12 16V4M7 9l5-5 5 5" />
+        <path d="M5 20h14" />
+      </>
+    ),
+    image: (
+      <>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="9" cy="10" r="2" />
+        <path d="m21 15-5-5L5 20" />
+      </>
+    ),
+    crop: (
+      <>
+        <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+        <path d="M18 22V8a2 2 0 0 0-2-2H2" />
+      </>
+    ),
+    reset: (
+      <>
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5" />
+      </>
+    ),
+    trash: (
+      <>
+        <path d="M3 6h18" />
+        <path d="M8 6V4h8v2" />
+        <path d="M6 6l1 14h10l1-14" />
+        <path d="M10 11v5M14 11v5" />
+      </>
+    ),
+    sparkle: (
+      <>
+        <path d="m12 3 1.4 4.2L18 9l-4.6 1.8L12 15l-1.4-4.2L6 9l4.6-1.8Z" />
+        <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {paths[name]}
+    </svg>
+  );
+};
+
+function StatusBadge({ status }: { status: Status | string }) {
+  return (
+    <span className={`status ${status.toLowerCase().replaceAll(" ", "-").replaceAll("–", "")}`}>
+      {status}
+    </span>
+  );
+}
+
+function NavBar({ user, goHome, logout }: { user: User; goHome: () => void; logout: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <header className="navbar">
+      <button className="brand" onClick={goHome}>
+        <span className="brandmark">
+          <Icon name="book" size={20} />
+        </span>
+        <span>Study Go</span>
+      </button>
+      <div className="navuser">
+        <span>
+          Welcome, <strong>{user.name}</strong>
+        </span>
+        <button className="avatar avatar-main" onClick={() => setOpen(!open)}>
+          {initials(user.name)}
+        </button>
+        {open && (
+          <div className="profile-menu">
+            <div className="profile-info">
+              <strong>{user.name}</strong>
+              <small>{[user.role, user.email].filter(Boolean).join(" · ")}</small>
+            </div>
+            <button
+              onClick={() => {
+                goHome();
+                setOpen(false);
+              }}
+            >
+              My grades
+            </button>
+            <button
+              onClick={() => {
+                setOpen(false);
+                logout();
+              }}
+            >
+              Log out
+            </button>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function InnerHeader({
+  subject,
+  lesson,
+  onBack,
+  goDashboard,
+  goSubject,
+}: {
+  subject: string;
+  lesson?: string;
+  onBack: () => void;
+  goDashboard: () => void;
+  goSubject: () => void;
+}) {
+  const grade = useContext(GradeContext);
+  return (
+    <div className="crumbrow">
+      <button className="back" onClick={onBack}>
+        <Icon name="left" size={17} /> Back
+      </button>
+      <div className="breadcrumbs">
+        <button onClick={goDashboard}>Grade {grade}</button>
+        <span>/</span>
+        <button onClick={goSubject}>{subject}</button>
+        {lesson && (
+          <>
+            <span>/</span>
+            <strong>{lesson}</strong>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SubjectArt({ index, color }: { index: number; color: string }) {
+  return (
+    <div
+      className={`subject-art art-${index}`}
+      style={{ "--accent": color } as React.CSSProperties}
+    >
+      <div className="art-orbit" />
+      <div className="art-card">
+        {index === 0 ? "x²" : index === 1 ? "H₂O" : index === 2 ? "⚙" : "{ }"}
+      </div>
+      <div className="art-dot one" />
+      <div className="art-dot two" />
+      <div className="art-line" />
+    </div>
+  );
+}
+
+function Dashboard({
+  openSubject,
+  grade,
+  role,
+  changeGrade,
+}: {
+  openSubject: (id: string) => void;
+  grade: number;
+  role: Role;
+  changeGrade: () => void;
+}) {
+  const open = ["maths", "science"];
+  return (
+    <>
+      <div className="crumbrow">
+        <button className="back" onClick={changeGrade}>
+          <Icon name="left" size={17} /> Back
+        </button>
+        <div className="breadcrumbs">
+          <strong>Grade {grade}</strong>
+        </div>
+      </div>
+      <main className="page dashboard">
+        <div className="welcome-block">
+          <div>
+            <p className="eyebrow">{role.toUpperCase()} PORTAL</p>
+            <h1 className="border-[rgba(0,_0,_0,_0)] border-none shadow-none">Subjects</h1>
+            <p>Manage lessons, create content and follow your students’ progress.</p>
+          </div>
+          <button className="term-chip" onClick={changeGrade}>
+            <span>Academic year</span>
+            <strong>
+              Grade {grade}
+              <em>Change</em>
+            </strong>
+          </button>
+        </div>
+        <div className="subject-grid">
+          {demoData.subjects.map((s, i) => (
+            <button
+              key={s.id}
+              className={`subject-card ${open.includes(s.id) ? "" : "locked"}`}
+              disabled={!open.includes(s.id)}
+              aria-label={open.includes(s.id) ? `Open ${s.fullName}` : `${s.fullName}, coming soon`}
+              onClick={() => openSubject(s.id)}
+            >
+              <div className="subject-card-top">
+                <div>
+                  <span>{s.students} students</span>
+                  <h2>{s.name}</h2>
+                </div>
+                {open.includes(s.id) ? (
+                  <span className="round-arrow">↗</span>
+                ) : (
+                  <span className="soon-pill">Coming soon</span>
+                )}
+              </div>
+              <SubjectArt index={i} color={s.color} />
+            </button>
+          ))}
+        </div>
+      </main>
+    </>
+  );
+}
+
+function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
+  const [mode, setMode] = useState<"login" | "signup">("login"),
+    [role, setRole] = useState<Role>("Teacher"),
+    [tried, setTried] = useState(false);
+  const [form, setForm] = useState({
+      identifier: "",
+      name: "",
+      email: "",
+      phone: "",
+      school: "",
+      password: "",
+    }),
+    [showPassword, setShowPassword] = useState(false);
+  const errors: Record<string, string> = {};
+  if (mode === "login") {
+    if (!form.identifier.trim()) errors.identifier = "Enter your username or email";
+    if (!form.password) errors.password = "Enter your password";
+  } else {
+    if (!form.name.trim()) errors.name = "Enter your full name";
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) errors.email = "Enter a valid email address";
+    if (form.phone.replace(/\D/g, "").length < 9) errors.phone = "Enter a valid phone number";
+    if (!form.school.trim()) errors.school = "Enter your school name";
+    if (form.password.length < 8) errors.password = "Use at least 8 characters";
+  }
+  // Prototype only: login has no name, so derive a display name from the username or email.
+  const nameFrom = (id: string) =>
+    id
+      .split("@")[0]
+      .split(/[._-]+/)
+      .filter(Boolean)
+      .map((w) => w[0].toUpperCase() + w.slice(1))
+      .join(" ") || id;
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (Object.keys(errors).length) return;
+    const id = form.identifier.trim();
+    onAuth(
+      mode === "login"
+        ? { name: nameFrom(id), email: id.includes("@") ? id : "", phone: "", role }
+        : { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), role },
+    );
+  };
+  const switchMode = (m: "login" | "signup") => {
+    setMode(m);
+    setTried(false);
+    setShowPassword(false);
+  };
+  const field = (
+    key: keyof typeof form,
+    label: string,
+    type: string,
+    placeholder: string,
+    autoComplete: string,
+    hint?: string,
+  ) => {
+    const isPassword = type === "password";
+    const input = (
+      <input
+        type={isPassword && showPassword ? "text" : type}
+        value={form[key]}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+      />
+    );
+    return (
+      <label className={`auth-field ${tried && errors[key] ? "has-error" : ""}`}>
+        <span>{label}</span>
+        {isPassword ? (
+          <div className="password-wrap">
+            {input}
+            <button
+              type="button"
+              className="password-toggle"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((v) => !v)}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+        ) : (
+          input
+        )}
+        {tried && errors[key] ? (
+          <small>{errors[key]}</small>
+        ) : (
+          hint && <small className="field-hint">{hint}</small>
+        )}
+      </label>
+    );
+  };
+  return (
+    <main className="auth">
+      <section className="auth-visual" style={{ backgroundImage: `url(${authPhoto})` }}>
+        <div className="auth-visual-inner">
+          <div className="auth-brand">
+            <span className="brandmark">
+              <Icon name="book" size={20} />
+            </span>
+            <span>Study Go</span>
+          </div>
+          <div>
+            <p className="auth-kicker">LEARNING, TOGETHER</p>
+            <h2>Plan lessons, build quizzes and follow every student’s progress in one place.</h2>
+            <div className="auth-stats">
+              <span>
+                <strong>6–11</strong>Grades
+              </span>
+              <span>
+                <strong>4</strong>Core subjects
+              </span>
+              <span>
+                <strong>AI</strong>Teaching copilot
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="auth-panel">
+        <form className="auth-card" onSubmit={submit} noValidate>
+          <p className="eyebrow">{mode === "login" ? "WELCOME BACK" : "GET STARTED"}</p>
+          <h1>{mode === "login" ? "Log in to Study Go" : "Create your account"}</h1>
+          <p className="auth-sub">
+            {mode === "login"
+              ? "Enter your details to continue to your portal."
+              : "Join your school’s learning space in a minute."}
+          </p>
+          {mode === "signup" && (
+            <div className="role-switch" role="radiogroup" aria-label="I am a">
+              {(["Teacher", "Student"] as Role[]).map((r) => (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={role === r}
+                  key={r}
+                  className={role === r ? "active" : ""}
+                  onClick={() => setRole(r)}
+                >
+                  <Icon name={r === "Teacher" ? "book" : "users"} size={16} />
+                  {r}
+                </button>
+              ))}
+            </div>
+          )}
+          {mode === "login" ? (
+            <>
+              {field(
+                "identifier",
+                "Username or email",
+                "text",
+                "username or name@school.lk",
+                "username",
+              )}
+              {field("password", "Password", "password", "Enter your password", "current-password")}
+            </>
+          ) : (
+            <>
+              {field(
+                "name",
+                "Full name",
+                "text",
+                role === "Teacher" ? "e.g. Nimal Perera" : "e.g. Ayesha Silva",
+                "name",
+              )}
+              {field("email", "Email", "email", "name@school.lk", "email")}
+              {field("phone", "Phone number", "tel", "07X XXX XXXX", "tel")}
+              {field("school", "School", "text", "e.g. Royal College, Colombo", "organization")}
+              {field(
+                "password",
+                "Password",
+                "password",
+                "Create a password",
+                "new-password",
+                "At least 8 characters",
+              )}
+            </>
+          )}
+          <button className="button primary auth-submit" type="submit">
+            {mode === "login" ? "Log in" : `Create ${role.toLowerCase()} account`}
+          </button>
+          <p className="auth-switch">
+            {mode === "login" ? (
+              <>
+                New to Study Go?{" "}
+                <button type="button" onClick={() => switchMode("signup")}>
+                  Create an account
+                </button>
+              </>
+            ) : (
+              <>
+                Already have an account?{" "}
+                <button type="button" onClick={() => switchMode("login")}>
+                  Log in
+                </button>
+              </>
+            )}
+          </p>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+const gradeTones = ["#4466e8", "#27a36a", "#ee8d31", "#8757d7", "#d4537e", "#1f9bb5"];
+function GradesScreen({ user, openGrade }: { user: User; openGrade: (grade: number) => void }) {
+  return (
+    <main className="page grades-page">
+      <div className="welcome-block">
+        <div>
+          <p className="eyebrow">{user.role.toUpperCase()} PORTAL</p>
+          <h1>Choose a grade</h1>
+          <p>Hi {user.name.split(" ")[0]}, select a grade to see its subjects and lessons.</p>
+        </div>
+      </div>
+      <div className="grade-grid">
+        {[6, 7, 8, 9, 10, 11].map((g, i) => (
+          <button
+            key={g}
+            className={`grade-card ${g === 8 ? "" : "locked"}`}
+            style={{ "--accent": gradeTones[i] } as React.CSSProperties}
+            disabled={g !== 8}
+            aria-label={g === 8 ? `Open Grade ${g}` : `Grade ${g}, coming soon`}
+            onClick={() => openGrade(g)}
+          >
+            <div className="grade-top">
+              <span className="grade-label">GRADE</span>
+              {g === 8 ? (
+                <span className="round-arrow">↗</span>
+              ) : (
+                <span className="soon-pill">Coming soon</span>
+              )}
+            </div>
+            <strong className="grade-number">{g}</strong>
+            <div className="grade-meta">
+              <span>
+                <Icon name="book" size={14} /> 4 subjects
+              </span>
+              <span>
+                <Icon name="users" size={14} /> {[118, 124, 131, 126, 112, 104][i]} students
+              </span>
+            </div>
+          </button>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function StudentsPanel({ count }: { count: number }) {
+  return (
+    <aside className="students-panel">
+      <div className="panel-icon">
+        <Icon name="users" />
+      </div>
+      <h3>Students Following</h3>
+      <strong className="student-count">{count} students</strong>
+      <div className="student-list">
+        {demoData.students.map((s, i) => (
+          <div className="student-item" key={s.id}>
+            <span className={`avatar av-${i % 5}`}>{s.initials}</span>
+            <div>
+              <strong>{s.name}</strong>
+              <small>Grade 9</small>
+            </div>
+          </div>
+        ))}
+      </div>
+      <button className="text-button">
+        View all students <span>→</span>
+      </button>
+    </aside>
+  );
+}
+
+function LessonCard({
+  lesson,
+  color,
+  onLesson,
+  onProgress,
+}: {
+  lesson: Lesson;
+  color: string;
+  onLesson: () => void;
+  onProgress: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <article
+      className="lesson-card"
+      role="link"
+      tabIndex={0}
+      onClick={onLesson}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) onLesson();
+      }}
+    >
+      <div className="lesson-title">
+        <div>
+          <small>LESSON {lesson.topic}</small>
+          <h3>{lesson.title}</h3>
+        </div>
+        <StatusBadge status={lesson.status} />
+      </div>
+      <div className="lesson-thumb" style={{ "--accent": color } as React.CSSProperties}>
+        <span className="lesson-symbol">{lesson.topic % 2 ? "xⁿ" : "÷"}</span>
+        <div className="grid-lines" />
+        <span className="hours">
+          <Icon name="clock" size={14} /> {lesson.hours} hours
+        </span>
+      </div>
+      <div className="lesson-foot">
+        <span>Updated 24 Nov</span>
+        <button
+          className="menu-trigger"
+          aria-label="Lesson menu"
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen(!open);
+          }}
+        >
+          <Icon name="chevron" />
+        </button>
+      </div>
+      {open && (
+        <div className="dropdown lesson-menu" onClick={(e) => e.stopPropagation()}>
+          <button onClick={onProgress}>
+            <Icon name="chart" /> Student Progress
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function AddLessonModal({
+  syllabus,
+  existingTopics,
+  close,
+  create,
+}: {
+  syllabus: { topic: number; name: string }[];
+  existingTopics: number[];
+  close: () => void;
+  create: (topic: number, hours: number) => void;
+}) {
+  const [filter, setFilter] = useState("By Name"),
+    [search, setSearch] = useState(""),
+    [selected, setSelected] = useState<number | null>(null),
+    [hours, setHours] = useState("");
+  const filtered = syllabus.filter((x) =>
+    filter === "By Name"
+      ? x.name.toLowerCase().includes(search.toLowerCase())
+      : String(x.topic).includes(search),
+  );
+  return (
+    <Modal close={close}>
+      <div className="modal-head">
+        <div>
+          <p className="eyebrow">NEW LESSON</p>
+          <h2>Add a lesson</h2>
+          <p>Select from the syllabus and allocate teaching time.</p>
+        </div>
+        <button className="icon-button" onClick={close}>
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="field">
+        <label>1. Select the lesson from the syllabus</label>
+        <div className="search-filter">
+          <div className="searchbox">
+            <Icon name="search" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search syllabus..."
+            />
+          </div>
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option>By Name</option>
+            <option>By Topic Number</option>
+          </select>
+        </div>
+      </div>
+      <div className="syllabus-list">
+        {filtered.map((row) => {
+          const exists = existingTopics.includes(row.topic);
+          return (
+            <button
+              disabled={exists}
+              className={selected === row.topic ? "selected" : ""}
+              onClick={() => setSelected(row.topic)}
+              key={row.topic}
+            >
+              <span className="topic-number">{String(row.topic).padStart(2, "0")}</span>
+              <strong>{row.name}</strong>
+              {exists ? (
+                <em>Already added</em>
+              ) : selected === row.topic ? (
+                <span className="selected-check">
+                  <Icon name="check" size={15} />
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      <div className="field hours-field">
+        <label>2. Allocated hours</label>
+        <div>
+          <input
+            type="number"
+            min="1"
+            value={hours}
+            onChange={(e) => setHours(e.target.value)}
+            placeholder="e.g. 6"
+          />
+          <span>hours</span>
+        </div>
+      </div>
+      <div className="modal-actions">
+        <button className="button secondary" onClick={close}>
+          Cancel
+        </button>
+        <button
+          className="button primary"
+          disabled={!selected || !Number(hours)}
+          onClick={() => selected && create(selected, Number(hours))}
+        >
+          Create lesson
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function SubjectPage({
+  subjectId,
+  lessons,
+  setLessons,
+  openLesson,
+  openProgress,
+  toast,
+  goDashboard,
+}: any) {
+  const subject = demoData.subjects.find((s) => s.id === subjectId)!,
+    [adding, setAdding] = useState(false),
+    [deleting, setDeleting] = useState(false);
+  const [filter, setFilter] = useState("By Name"),
+    [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const visible = lessons[subjectId].filter(
+    (l: Lesson) =>
+      !query ||
+      (filter === "By Name"
+        ? l.title.toLowerCase().includes(query)
+        : String(l.topic).includes(query)),
+  );
+  const create = (topic: number, hours: number) => {
+    const syl = demoData.syllabus[subjectId].find((s) => s.topic === topic)!;
+    setLessons((old: any) => ({
+      ...old,
+      [subjectId]: [
+        ...old[subjectId],
+        { id: `${subjectId}-${Date.now()}`, title: syl.name, topic, status: "Draft", hours },
+      ],
+    }));
+    setAdding(false);
+    toast("Lesson created");
+  };
+  const remove = (ids: string[]) => {
+    setLessons((old: any) => ({
+      ...old,
+      [subjectId]: old[subjectId].filter((l: Lesson) => !ids.includes(l.id)),
+    }));
+    setDeleting(false);
+    toast(`${ids.length} lesson${ids.length === 1 ? "" : "s"} deleted`);
+  };
+  return (
+    <>
+      <InnerHeader
+        subject={subject.fullName}
+        onBack={goDashboard}
+        goDashboard={goDashboard}
+        goSubject={() => {}}
+      />
+      <main className="subject-layout">
+        <StudentsPanel count={subject.students} />
+        <section className="subject-content">
+          <div className="section-title">
+            <div>
+              <p className="eyebrow">COURSE CONTENT</p>
+              <h1>{subject.fullName}</h1>
+              <p>{lessons[subjectId].length} lessons · Grade 9</p>
+            </div>
+          </div>
+          <div className="lesson-tools">
+            <div className="search-filter lesson-filter">
+              <div className="searchbox">
+                <Icon name="search" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  inputMode={filter === "By Name" ? "text" : "numeric"}
+                  placeholder={
+                    filter === "By Name"
+                      ? "Search lessons by name..."
+                      : "Search by lesson number..."
+                  }
+                />
+                {search && (
+                  <button
+                    className="clear-search"
+                    aria-label="Clear search"
+                    onClick={() => setSearch("")}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                )}
+              </div>
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                aria-label="Filter lessons"
+              >
+                <option>By Name</option>
+                <option>By Lesson Number</option>
+              </select>
+            </div>
+            <button
+              className="icon-button delete-trigger"
+              title="Delete lessons"
+              aria-label="Delete lessons"
+              disabled={!lessons[subjectId].length}
+              onClick={() => setDeleting(true)}
+            >
+              <Icon name="trash" />
+            </button>
+            <button className="button primary add-lesson-button" onClick={() => setAdding(true)}>
+              <Icon name="plus" /> Add lesson
+            </button>
+          </div>
+          {query && visible.length === 0 && (
+            <p className="filter-empty">No lessons match “{search.trim()}”.</p>
+          )}
+          <div className="lesson-grid">
+            {visible.map((l: Lesson) => (
+              <LessonCard
+                key={l.id}
+                lesson={l}
+                color={subject.color}
+                onLesson={() => openLesson(l)}
+                onProgress={() => openProgress(l)}
+              />
+            ))}
+          </div>
+        </section>
+      </main>
+      {adding && (
+        <AddLessonModal
+          syllabus={demoData.syllabus[subjectId] ?? []}
+          existingTopics={lessons[subjectId].map((x: Lesson) => x.topic)}
+          close={() => setAdding(false)}
+          create={create}
+        />
+      )}
+      {deleting && (
+        <DeleteLessonsModal
+          lessons={lessons[subjectId]}
+          close={() => setDeleting(false)}
+          remove={remove}
+        />
+      )}
+    </>
+  );
+}
+
+function DeleteLessonsModal({
+  lessons,
+  close,
+  remove,
+}: {
+  lessons: Lesson[];
+  close: () => void;
+  remove: (ids: string[]) => void;
+}) {
+  const [search, setSearch] = useState(""),
+    [selected, setSelected] = useState<string[]>([]),
+    [confirming, setConfirming] = useState(false);
+  const shown = lessons.filter((l) => l.title.toLowerCase().includes(search.trim().toLowerCase()));
+  const allShown = shown.length > 0 && shown.every((l) => selected.includes(l.id));
+  const toggle = (id: string) =>
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toggleAll = () =>
+    setSelected((s) =>
+      allShown
+        ? s.filter((id) => !shown.some((l) => l.id === id))
+        : [...new Set([...s, ...shown.map((l) => l.id)])],
+    );
+  if (confirming)
+    return (
+      <Modal close={() => setConfirming(false)} small>
+        <div className="confirm-icon danger-icon">
+          <Icon name="trash" />
+        </div>
+        <h2>
+          Delete {selected.length} lesson{selected.length === 1 ? "" : "s"}?
+        </h2>
+        <p className="confirm-text">
+          This removes the selected lessons and their content. This can’t be undone.
+        </p>
+        <div className="modal-actions">
+          <button className="button secondary" onClick={() => setConfirming(false)}>
+            Cancel
+          </button>
+          <button className="button danger" onClick={() => remove(selected)}>
+            Delete
+          </button>
+        </div>
+      </Modal>
+    );
+  return (
+    <Modal close={close}>
+      <div className="modal-head">
+        <div>
+          <p className="eyebrow danger-eyebrow">DELETE LESSONS</p>
+          <h2>Remove lessons</h2>
+          <p>Search for lessons, then select the ones you want to delete.</p>
+        </div>
+        <button className="icon-button" onClick={close}>
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="searchbox">
+        <Icon name="search" />
+        <input
+          autoFocus
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search lesson name..."
+        />
+      </div>
+      <label className="select-all">
+        <input type="checkbox" checked={allShown} disabled={!shown.length} onChange={toggleAll} />
+        <span>Select all{search.trim() ? " results" : ""}</span>
+        <small>{selected.length} selected</small>
+      </label>
+      <div className="syllabus-list delete-list">
+        {shown.length ? (
+          shown.map((l) => (
+            <label key={l.id} className={selected.includes(l.id) ? "selected" : ""}>
+              <input
+                type="checkbox"
+                checked={selected.includes(l.id)}
+                onChange={() => toggle(l.id)}
+              />
+              <span className="topic-number">{String(l.topic).padStart(2, "0")}</span>
+              <strong>{l.title}</strong>
+              <StatusBadge status={l.status} />
+            </label>
+          ))
+        ) : (
+          <p className="filter-empty">No lessons match “{search.trim()}”.</p>
+        )}
+      </div>
+      <div className="modal-actions">
+        <button className="button secondary" onClick={close}>
+          Cancel
+        </button>
+        <button
+          className="button danger"
+          disabled={!selected.length}
+          onClick={() => setConfirming(true)}
+        >
+          <Icon name="trash" size={15} /> Delete{selected.length ? ` ${selected.length}` : ""}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function SubpartsPage({
+  subject,
+  lesson,
+  subparts,
+  setSubparts,
+  openEditor,
+  openQuiz,
+  goSubject,
+  goDashboard,
+}: any) {
+  const add = () => {
+    const next = {
+      id: `sub-${Date.now()}`,
+      title: `Subpart ${subparts.length + 1} – Untitled`,
+      status: "Draft" as Status,
+      versions: [
+        {
+          number: 1,
+          status: "Draft" as Status,
+          date: "Today",
+          content: "<h1>Untitled</h1><p>Start writing your lesson content here…</p>",
+        },
+      ],
+    };
+    setSubparts((x: any) => [...x, next]);
+    openEditor(next.id);
+  };
+  return (
+    <>
+      <InnerHeader
+        subject={subject.fullName}
+        lesson={lesson.title}
+        onBack={goSubject}
+        goDashboard={goDashboard}
+        goSubject={goSubject}
+      />
+      <main className="page narrow">
+        <div className="section-title">
+          <div>
+            <p className="eyebrow">LESSON CONTENT</p>
+            <h1>Lesson subparts</h1>
+            <p>Build and organise the learning journey for this lesson.</p>
+          </div>
+          <div className="lesson-meta">
+            <Icon name="clock" />
+            <span>
+              <strong>{lesson.hours} hours</strong> allocated
+            </span>
+          </div>
+        </div>
+        <div className="subpart-layout">
+          <div className="subpart-list">
+            {subparts.map((s: any, i: number) => (
+              <button className="subpart-row" key={s.id} onClick={() => openEditor(s.id)}>
+                <span className="subpart-index">{String(i + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3>{s.title.replace(/^Subpart \d+ – /, "")}</h3>
+                </div>
+                <div className="subpart-version">
+                  <span className="version-number">Version {s.versions[0].number}</span>
+                  <StatusBadge status={s.status} />
+                  <b>→</b>
+                </div>
+              </button>
+            ))}
+          </div>
+          <aside className="subpart-actions">
+            <button className="add-content-row" onClick={add}>
+              <span>
+                <Icon name="plus" />
+              </span>
+              <div>
+                <strong>Add Content</strong>
+                <small>Create a new lesson subpart</small>
+              </div>
+            </button>
+            <button className="button primary quiz-link" onClick={openQuiz}>
+              Go to Quiz <span>→</span>
+            </button>
+          </aside>
+        </div>
+      </main>
+    </>
+  );
+}
+
+function Toolbar({
+  editorRef,
+  readOnly,
+  insertImage,
+}: {
+  editorRef: React.RefObject<HTMLDivElement | null>;
+  readOnly: boolean;
+  insertImage: () => void;
+}) {
+  const [active, setActive] = useState<Record<string, boolean>>({});
+  const run = (cmd: string, value?: string) => {
+    if (readOnly) return;
+    editorRef.current?.focus();
+    document.execCommand(cmd, false, value);
+    update();
+  };
+  const update = () =>
+    setActive({
+      bold: document.queryCommandState("bold"),
+      italic: document.queryCommandState("italic"),
+      underline: document.queryCommandState("underline"),
+      insertUnorderedList: document.queryCommandState("insertUnorderedList"),
+      insertOrderedList: document.queryCommandState("insertOrderedList"),
+    });
+  const btn = (label: React.ReactNode, cmd: string, title?: string) => (
+    <button
+      title={title}
+      className={active[cmd] ? "active" : ""}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        run(cmd);
+      }}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="toolbar" onMouseUp={update}>
+      <button
+        onMouseDown={(e) => {
+          e.preventDefault();
+          run("formatBlock", "h1");
+        }}
+      >
+        H1
+      </button>
+      <button
+        onMouseDown={(e) => {
+          e.preventDefault();
+          run("formatBlock", "h2");
+        }}
+      >
+        H2
+      </button>
+      <i />
+      {btn(<b>B</b>, "bold", "Bold")}
+      {btn(<em>I</em>, "italic", "Italic")}
+      {btn(<u>U</u>, "underline", "Underline")}
+      <i />
+      {btn("• List", "insertUnorderedList")}
+      {btn("1. List", "insertOrderedList")}
+      <i />
+      <button
+        onMouseDown={(e) => {
+          e.preventDefault();
+          run("undo");
+        }}
+      >
+        ↶
+      </button>
+      <button
+        onMouseDown={(e) => {
+          e.preventDefault();
+          run("redo");
+        }}
+      >
+        ↷
+      </button>
+      <button className="tool-file" onClick={insertImage}>
+        <Icon name="image" size={15} /> Image
+      </button>
+    </div>
+  );
+}
+
+function TextBookPanel({
+  pdfs,
+  active,
+  choose,
+  onUpload,
+}: {
+  pdfs: RefPdf[];
+  active: RefPdf | null;
+  choose: (p: RefPdf) => void;
+  onUpload: () => void;
+}) {
+  const [tab, setTab] = useState<"book" | "pdf">("book"),
+    [expanded, setExpanded] = useState(false),
+    [picker, setPicker] = useState(false),
+    pickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (active) setTab("pdf");
+  }, [active?.url]);
+  useEffect(() => {
+    if (!expanded) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setExpanded(false);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [expanded]);
+  useEffect(() => {
+    if (!picker) return;
+    const close = (e: PointerEvent) =>
+      !pickerRef.current?.contains(e.target as Node) && setPicker(false);
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [picker]);
+  const showing = tab === "pdf" && !!active;
+  return (
+    <>
+      {expanded && <div className="ref-backdrop" onMouseDown={() => setExpanded(false)} />}
+      <section className={`side-panel textbook ${expanded ? "ref-expanded" : ""}`}>
+        <div className="panel-heading ref-heading">
+          <div>
+            <span className="tiny-icon">
+              <Icon name="book" size={16} />
+            </span>
+            <h3>Reference</h3>
+          </div>
+          <button
+            className="ref-expand"
+            title={expanded ? "Collapse" : "Expand"}
+            aria-label={expanded ? "Collapse reference" : "Expand reference"}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Icon name={expanded ? "close" : "expand"} />
+          </button>
+        </div>
+        <div className="ref-bar">
+          <div className="ref-tabs" role="tablist">
+            <button
+              role="tab"
+              aria-selected={tab === "book"}
+              className={tab === "book" ? "active" : ""}
+              onClick={() => setTab("book")}
+            >
+              Text book
+            </button>
+            <div className="ref-picker" ref={pickerRef}>
+              <button
+                role="tab"
+                aria-selected={!!showing}
+                aria-haspopup="listbox"
+                aria-expanded={picker}
+                className={showing ? "active" : ""}
+                title={showing ? active!.name : "Select reference"}
+                onClick={() => setPicker(!picker)}
+              >
+                <span>{showing ? active!.name : "Select reference"}</span>
+                <Icon name="chevron" size={13} />
+              </button>
+              {picker && (
+                <div className="dropdown ref-menu" role="listbox">
+                  <strong>Uploaded PDFs</strong>
+                  {pdfs.length ? (
+                    pdfs.map((p) => (
+                      <button
+                        key={p.url}
+                        role="option"
+                        aria-selected={showing && active!.url === p.url}
+                        className={showing && active!.url === p.url ? "selected" : ""}
+                        onClick={() => {
+                          choose(p);
+                          setTab("pdf");
+                          setPicker(false);
+                        }}
+                      >
+                        <span className="pdf-badge">PDF</span>
+                        <em title={p.name}>{p.name}</em>
+                        {showing && active!.url === p.url && <Icon name="check" size={14} />}
+                      </button>
+                    ))
+                  ) : (
+                    <p>No PDFs yet. Upload one here or attach one in the AI Assistant.</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          <button className="ref-upload" title="Upload another PDF" onClick={onUpload}>
+            <Icon name="upload" size={13} /> Upload another PDF
+          </button>
+        </div>
+        {showing ? (
+          <iframe src={active!.url} title={active!.name} />
+        ) : (
+          <div className="book-page">
+            <div className="page-no">42</div>
+            <p className="book-kicker">UNIT 01 · NUMBER</p>
+            <h2>Powers</h2>
+            <p>
+              A power is a mathematical expression that represents repeated multiplication of the
+              same number.
+            </p>
+            <div className="power-diagram">
+              <span>2</span>
+              <sup>3</sup>
+              <b>=</b>
+              <span>2 × 2 × 2</span>
+            </div>
+            <h4>Base and exponent</h4>
+            <div className="fake-lines">
+              <i />
+              <i />
+              <i className="short" />
+            </div>
+            <div className="tip-box">
+              <strong>Remember</strong>
+              <p>The exponent tells you how many times the base appears as a factor.</p>
+            </div>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+type Attachment = {
+  id: string;
+  kind: "image" | "pdf";
+  name: string;
+  url: string;
+  fromReference?: boolean;
+};
+type RefPdf = { name: string; url: string };
+function AIAssistant({
+  mode = "content",
+  expanded,
+  setExpanded,
+  insertContent,
+  addQuestion,
+  referencePdfs = [],
+  onPdfsUploaded,
+  resizable = false,
+  width,
+  onWidthChange,
+}: any) {
+  const [input, setInput] = useState(""),
+    [messages, setMessages] = useState<any[]>([]),
+    [templates, setTemplates] = useState(false),
+    [attachMenu, setAttachMenu] = useState(false),
+    [attachments, setAttachments] = useState<Attachment[]>([]);
+  const imageRef = useRef<HTMLInputElement>(null),
+    pdfRef = useRef<HTMLInputElement>(null),
+    attachRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!attachMenu) return;
+    const close = (e: PointerEvent) =>
+      !attachRef.current?.contains(e.target as Node) && setAttachMenu(false);
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [attachMenu]);
+  // PDFs uploaded in chat are also added to the Reference panel (when one is available), so they're marked as reference items.
+  const addFiles = (files: FileList | null, kind: Attachment["kind"]) => {
+    if (files?.length) {
+      const shared = kind === "pdf" && !!onPdfsUploaded,
+        items: Attachment[] = [...files].map((f) => ({
+          id: `${Date.now()}-${f.name}`,
+          kind,
+          name: f.name,
+          url: URL.createObjectURL(f),
+          fromReference: shared,
+        }));
+      setAttachments((a) => [...a, ...items]);
+      if (shared) onPdfsUploaded(items.map(({ name, url }) => ({ name, url })));
+    }
+    setAttachMenu(false);
+  };
+  const toggleRef = (p: RefPdf) =>
+    setAttachments((a) =>
+      a.some((x) => x.fromReference && x.url === p.url)
+        ? a.filter((x) => !(x.fromReference && x.url === p.url))
+        : [
+            ...a,
+            { id: `ref-${p.url}`, kind: "pdf", name: p.name, url: p.url, fromReference: true },
+          ],
+    );
+  const send = () => {
+    if (!input.trim() && !attachments.length) return;
+    const user = input,
+      files = attachments,
+      pdfs = files.filter((f) => f.kind === "pdf"),
+      images = files.filter((f) => f.kind === "image"),
+      isGen = mode === "quiz" && input.toLowerCase().includes("generate");
+    const reply = isGen
+      ? { kind: "questions", text: "Here are two questions aligned to the lesson outcomes." }
+      : pdfs.length
+        ? {
+            kind: "summary",
+            text: `I’ve read ${pdfs.map((p) => p.name).join(", ")}. It introduces the key concepts with clear definitions, works through examples step by step, and ends with practice questions you can adapt for this lesson.`,
+          }
+        : images.length
+          ? {
+              kind: "images",
+              text: `I can see ${images.length === 1 ? "your image" : `${images.length} images`}. I can describe ${images.length === 1 ? "it" : "them"}, suggest a caption, or build a question around ${images.length === 1 ? "it" : "them"}.`,
+              images,
+            }
+          : {
+              kind: "summary",
+              text: input.toLowerCase().includes("summary")
+                ? "Powers express repeated multiplication. The base is multiplied by itself, and the exponent tells us how many factors to use."
+                : "I can help you simplify this content, create a summary, or suggest a worked example.",
+            };
+    setMessages((m) => [...m, { kind: "user", text: user, attachments: files }, reply]);
+    setInput("");
+    setAttachments([]);
+  };
+  const fileChips = (files: Attachment[], remove?: (id: string) => void) => (
+    <div className="attach-chips">
+      {files.map((f) => (
+        <span key={f.id} className={`attach-chip ${f.kind}`}>
+          {f.kind === "image" ? <img src={f.url} alt="" /> : <span className="pdf-badge">PDF</span>}
+          <em title={f.name}>{f.name}</em>
+          {remove && (
+            <button aria-label={`Remove ${f.name}`} onClick={() => remove(f.id)}>
+              <Icon name="close" size={11} />
+            </button>
+          )}
+        </span>
+      ))}
+    </div>
+  );
+  const startResize = (e: React.PointerEvent) => {
+    if (!resizable || !expanded) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = width;
+    const maxWidth = Math.max(320, Math.min(720, window.innerWidth - 520));
+    const move = (event: PointerEvent) =>
+      onWidthChange(Math.min(maxWidth, Math.max(320, startWidth + startX - event.clientX)));
+    const stop = () => {
+      document.body.classList.remove("assistant-resizing");
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+    };
+    document.body.classList.add("assistant-resizing");
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  };
+  const resizeWithKeyboard = (e: React.KeyboardEvent) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    onWidthChange(Math.min(720, Math.max(320, width + (e.key === "ArrowLeft" ? 20 : -20))));
+  };
+  return (
+    <section
+      className={`side-panel ai-panel ${expanded ? (resizable ? "ai-inline-expanded" : "ai-expanded") : ""}`}
+    >
+      {resizable && expanded && (
+        <div
+          className="ai-resize-handle"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize AI Assistant"
+          aria-valuemin={320}
+          aria-valuemax={720}
+          aria-valuenow={Math.round(width)}
+          tabIndex={0}
+          onPointerDown={startResize}
+          onKeyDown={resizeWithKeyboard}
+        />
+      )}
+      <div className="panel-heading">
+        <div>
+          <span className="tiny-icon purple">
+            <Icon name="sparkle" size={16} />
+          </span>
+          <div>
+            <small>TEACHING COPILOT</small>
+            <h3>AI Assistant</h3>
+          </div>
+        </div>
+        <div className="panel-tools">
+          {mode === "content" && (
+            <button onClick={() => setTemplates(!templates)} title="Past templates">
+              <Icon name="clock" />
+            </button>
+          )}
+          <button onClick={() => setExpanded(!expanded)} title={expanded ? "Collapse" : "Expand"}>
+            <Icon name={expanded ? "close" : "expand"} />
+          </button>
+        </div>
+      </div>
+      {templates && (
+        <div className="templates-popover">
+          <strong>Past Templates</strong>
+          {demoData.contentTemplates.map((t) => (
+            <button
+              key={t.name}
+              onClick={() => {
+                insertContent(t.content);
+                setTemplates(false);
+              }}
+            >
+              {t.name}
+              <span>→</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="ai-messages">
+        {messages.length === 0 ? (
+          <div className="ai-empty">
+            <span>
+              <Icon name="sparkle" />
+            </span>
+            <strong>How can I help?</strong>
+            <p>
+              {mode === "quiz"
+                ? "Try “generate two questions”."
+                : "Ask for a summary, attach a file with +, or choose a past template."}
+            </p>
+          </div>
+        ) : (
+          messages.map((m, i) => (
+            <div key={i} className={`message ${m.kind === "user" ? "user-message" : "ai-message"}`}>
+              {m.attachments?.length > 0 && fileChips(m.attachments)}
+              {m.text && <p>{m.text}</p>}
+              {m.kind === "summary" && insertContent && (
+                <button onClick={() => insertContent(`<h2>Summary</h2><p>${m.text}</p>`)}>
+                  Insert into editor
+                </button>
+              )}
+              {m.kind === "images" && insertContent && (
+                <button
+                  onClick={() =>
+                    insertContent(
+                      m.images
+                        .map((im: Attachment) => `<img src="${im.url}" alt="${im.name}" />`)
+                        .join(""),
+                    )
+                  }
+                >
+                  Insert {m.images.length === 1 ? "image" : "images"} into editor
+                </button>
+              )}
+              {m.kind === "questions" && (
+                <div className="suggestions">
+                  {["Calculate the value of 4³.", "Explain the difference between 3² and 2³."].map(
+                    (q, x) => (
+                      <div key={q}>
+                        <span>{q}</span>
+                        <button onClick={() => addQuestion(q, x + 1)}>Add to quiz</button>
+                      </div>
+                    ),
+                  )}
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+      <div className="ai-compose" ref={attachRef}>
+        {attachMenu && (
+          <div className="attach-menu">
+            <button onClick={() => imageRef.current?.click()}>
+              <span className="attach-icon">
+                <Icon name="image" size={15} />
+              </span>
+              <div>
+                <strong>Upload image</strong>
+                <small>PNG, JPG or GIF</small>
+              </div>
+            </button>
+            <button onClick={() => pdfRef.current?.click()}>
+              <span className="attach-icon">
+                <Icon name="upload" size={15} />
+              </span>
+              <div>
+                <strong>Upload PDF</strong>
+                <small>From your computer</small>
+              </div>
+            </button>
+            <p className="attach-heading">FROM REFERENCE</p>
+            {referencePdfs.length ? (
+              referencePdfs.map((p: RefPdf) => {
+                const on = attachments.some((a) => a.fromReference && a.url === p.url);
+                return (
+                  <button key={p.url} className={on ? "selected" : ""} onClick={() => toggleRef(p)}>
+                    <span className="pdf-badge">PDF</span>
+                    <div>
+                      <strong title={p.name}>{p.name}</strong>
+                      <small>{on ? "Attached" : "Uploaded to Reference"}</small>
+                    </div>
+                    {on && (
+                      <span className="attach-check">
+                        <Icon name="check" size={13} />
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            ) : (
+              <p className="attach-empty">
+                PDFs you upload to the Reference panel will appear here.
+              </p>
+            )}
+          </div>
+        )}
+        <input
+          ref={imageRef}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            addFiles(e.target.files, "image");
+            e.target.value = "";
+          }}
+        />
+        <input
+          ref={pdfRef}
+          type="file"
+          accept="application/pdf"
+          multiple
+          hidden
+          onChange={(e) => {
+            addFiles(e.target.files, "pdf");
+            e.target.value = "";
+          }}
+        />
+        {attachments.length > 0 &&
+          fileChips(attachments, (id) => setAttachments((a) => a.filter((x) => x.id !== id)))}
+        <div className="ai-input">
+          <button
+            title="Attach image or PDF"
+            aria-label="Attach image or PDF"
+            aria-expanded={attachMenu}
+            className={attachMenu ? "open" : ""}
+            onClick={() => setAttachMenu(!attachMenu)}
+          >
+            <Icon name="plus" />
+          </button>
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && send()}
+            placeholder={
+              mode === "quiz" ? "Ask to generate questions…" : "Ask AI to help with this lesson…"
+            }
+          />
+          <button className="send" disabled={!input.trim() && !attachments.length} onClick={send}>
+            <Icon name="send" />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ConfirmationDialog({ title, text, confirmLabel, close, confirm, tone = "primary" }: any) {
+  return (
+    <Modal close={close} small>
+      <div className="confirm-icon">
+        <Icon name={tone === "warn" ? "clock" : "upload"} />
+      </div>
+      <h2>{title}</h2>
+      <p className="confirm-text">{text}</p>
+      <div className="modal-actions">
+        <button className="button secondary" onClick={close}>
+          Cancel
+        </button>
+        <button className={`button ${tone === "warn" ? "warn" : "primary"}`} onClick={confirm}>
+          {confirmLabel}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+const MEDIA = "img, .image-placeholder";
+// Images are atomic blocks: no caret inside, so they can be grabbed and moved as a whole.
+const prepareMedia = (root: HTMLElement | null) =>
+  root?.querySelectorAll<HTMLElement>(MEDIA).forEach((el) => {
+    el.contentEditable = "false";
+    el.draggable = false;
+  });
+
+// Pointer-based drag so teachers can move images between blocks or swap two images.
+function useMovableMedia(
+  editorRef: React.RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+  onMoved: () => void,
+  onSelect: (el: HTMLElement | null) => void,
+) {
+  const state = useRef({ enabled, onMoved, onSelect });
+  state.current = { enabled, onMoved, onSelect };
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    let el: HTMLElement | null = null,
+      ghost: HTMLElement | null = null,
+      line: HTMLDivElement | null = null,
+      swap: HTMLElement | null = null,
+      before: Element | null | undefined,
+      sx = 0,
+      sy = 0,
+      dx = 0,
+      dy = 0;
+    const clear = () => {
+      ghost?.remove();
+      line?.remove();
+      swap?.classList.remove("media-swap-target");
+      el?.classList.remove("media-dragging");
+      document.body.classList.remove("media-drag-active");
+      el = ghost = line = swap = null;
+      before = undefined;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", clear);
+    };
+    const start = () => {
+      const r = el!.getBoundingClientRect();
+      dx = sx - r.left;
+      dy = sy - r.top;
+      ghost = el!.cloneNode(true) as HTMLElement;
+      ghost.className += " media-ghost";
+      Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px` });
+      document.body.appendChild(ghost);
+      line = document.createElement("div");
+      line.className = "media-drop-line";
+      document.body.appendChild(line);
+      el!.classList.add("media-dragging");
+      document.body.classList.add("media-drag-active");
+      state.current.onSelect(null);
+    };
+    const move = (e: PointerEvent) => {
+      if (!el) return;
+      if (!ghost) {
+        if (Math.hypot(e.clientX - sx, e.clientY - sy) < 5) return;
+        start();
+      }
+      ghost!.style.transform = `translate(${e.clientX - dx}px, ${e.clientY - dy}px)`;
+      const over = (
+        document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
+      )?.closest<HTMLElement>(MEDIA);
+      swap?.classList.remove("media-swap-target");
+      swap = over && over !== el && editor.contains(over) ? over : null;
+      if (swap) {
+        swap.classList.add("media-swap-target");
+        line!.style.display = "none";
+        return;
+      }
+      const blocks = [...editor.children].filter((c) => c !== el),
+        er = editor.getBoundingClientRect();
+      before =
+        blocks.find((c) => {
+          const r = c.getBoundingClientRect();
+          return e.clientY < r.top + r.height / 2;
+        }) ?? null;
+      const ref = before ?? blocks[blocks.length - 1];
+      if (!ref) return;
+      const rr = ref.getBoundingClientRect(),
+        y = before ? rr.top - 6 : rr.bottom + 6;
+      Object.assign(line!.style, {
+        display: "block",
+        top: `${y - 1.5}px`,
+        left: `${er.left + 34}px`,
+        width: `${er.width - 68}px`,
+      });
+    };
+    const tidy = (from: HTMLElement | null) => {
+      if (!from || from === editor) return;
+      if (from.classList.contains("image-row")) {
+        if (!from.children.length) from.remove();
+        else if (from.children.length === 1) from.replaceWith(from.children[0]);
+      } else if (!from.textContent?.trim() && !from.querySelector(MEDIA)) from.remove();
+    };
+    const up = () => {
+      const target = el,
+        moved = !!ghost;
+      if (target && moved) {
+        const from = target.parentElement;
+        if (swap) {
+          const mark = document.createComment("");
+          swap.replaceWith(mark);
+          target.replaceWith(swap);
+          mark.replaceWith(target);
+        } else if (before !== undefined) {
+          editor.insertBefore(target, before);
+          tidy(from === editor ? null : from);
+        }
+        state.current.onMoved();
+      }
+      clear();
+      if (target) state.current.onSelect(target);
+    };
+    const down = (e: PointerEvent) => {
+      const hit = (e.target as HTMLElement).closest<HTMLElement>(MEDIA);
+      if (!state.current.enabled || e.button !== 0 || !hit || !editor.contains(hit)) return;
+      e.preventDefault();
+      el = hit;
+      sx = e.clientX;
+      sy = e.clientY;
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", clear);
+    };
+    editor.addEventListener("pointerdown", down);
+    return () => {
+      editor.removeEventListener("pointerdown", down);
+      clear();
+    };
+  }, [editorRef]);
+}
+
+const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
+
+// Floating frame over the selected image: corner handles resize it, the toolbar offers crop and reset.
+function MediaTools({
+  el,
+  onChange,
+  onClose,
+  onCrop,
+}: {
+  el: HTMLElement;
+  onChange: () => void;
+  onClose: () => void;
+  onCrop: (img: HTMLImageElement) => void;
+}) {
+  const [rect, setRect] = useState<DOMRect | null>(null),
+    frameRef = useRef<HTMLDivElement>(null);
+  const isImg = el instanceof HTMLImageElement;
+  useEffect(() => {
+    const update = () => {
+      if (!el.isConnected) onClose();
+      else setRect(el.getBoundingClientRect());
+    };
+    const outside = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!el.contains(t) && !frameRef.current?.contains(t)) onClose();
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    update();
+    el.classList.add("media-selected");
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    window.addEventListener("pointerdown", outside);
+    window.addEventListener("keydown", key);
+    return () => {
+      el.classList.remove("media-selected");
+      ro.disconnect();
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", key);
+    };
+  }, [el]);
+  const startResize = (corner: string) => (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const r = el.getBoundingClientRect(),
+      sx = e.clientX,
+      ratio = r.height / r.width,
+      dir = corner.includes("e") ? 1 : -1;
+    const parent = el.parentElement!,
+      ps = getComputedStyle(parent),
+      maxW = parent.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+    const move = (ev: PointerEvent) => {
+      const w = clamp(r.width + (ev.clientX - sx) * dir, 80, maxW);
+      el.style.width = `${Math.round(w)}px`;
+      el.style.height = isImg ? "auto" : `${Math.round(w * ratio)}px`;
+      el.style.maxWidth = "100%";
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("media-resizing");
+      onChange();
+    };
+    document.body.classList.add("media-resizing");
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const reset = () => {
+    el.style.width = "";
+    el.style.height = "";
+    el.style.maxWidth = "";
+    onChange();
+  };
+  if (!rect) return null;
+  const below = rect.top < 190;
+  return (
+    <div
+      ref={frameRef}
+      className="media-frame"
+      style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
+    >
+      {["nw", "ne", "sw", "se"].map((c) => (
+        <span key={c} className={`media-handle ${c}`} onPointerDown={startResize(c)} />
+      ))}
+      <div
+        className={`media-toolbar ${below ? "below" : ""}`}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <span className="media-size">
+          {Math.round(rect.width)} × {Math.round(rect.height)}
+        </span>
+        <i />
+        <button
+          disabled={!isImg}
+          title={isImg ? "Crop image" : "Upload a real image to crop it"}
+          onClick={() => isImg && onCrop(el)}
+        >
+          <Icon name="crop" size={15} /> Crop
+        </button>
+        <button disabled={!el.style.width} onClick={reset}>
+          <Icon name="reset" size={15} /> Reset size
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const cropRatios: [string, number | null][] = [
+  ["Free", null],
+  ["1:1", 1],
+  ["4:3", 4 / 3],
+  ["16:9", 16 / 9],
+  ["3:4", 3 / 4],
+];
+function CropModal({
+  src,
+  close,
+  apply,
+}: {
+  src: string;
+  close: () => void;
+  apply: (url: string) => void;
+}) {
+  const imgRef = useRef<HTMLImageElement>(null),
+    drag = useRef<{
+      mode: string;
+      sx: number;
+      sy: number;
+      r: { x: number; y: number; w: number; h: number };
+    } | null>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 }),
+    [crop, setCrop] = useState({ x: 0, y: 0, w: 0, h: 0 }),
+    [ratio, setRatio] = useState<number | null>(null);
+  const fit = (r: number | null, b = box) => {
+    let w = b.w * 0.8,
+      h = r ? w / r : b.h * 0.8;
+    if (h > b.h * 0.8) {
+      h = b.h * 0.8;
+      if (r) w = h * r;
+    }
+    setCrop({ x: (b.w - w) / 2, y: (b.h - h) / 2, w, h });
+  };
+  const loaded = () => {
+    const im = imgRef.current!,
+      s = Math.min(520 / im.naturalWidth, 360 / im.naturalHeight, 1),
+      b = { w: im.naturalWidth * s, h: im.naturalHeight * s };
+    setBox(b);
+    fit(null, b);
+  };
+  const down = (mode: string) => (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    drag.current = { mode, sx: e.clientX, sy: e.clientY, r: crop };
+    const move = (ev: PointerEvent) => {
+      const d = drag.current!;
+      let { x, y, w, h } = d.r;
+      const mx = ev.clientX - d.sx,
+        my = ev.clientY - d.sy,
+        MIN = 30;
+      if (d.mode === "move") {
+        x = clamp(x + mx, 0, box.w - w);
+        y = clamp(y + my, 0, box.h - h);
+      } else {
+        const right = d.mode.includes("e"),
+          bottom = d.mode.includes("s"),
+          maxW = right ? box.w - x : x + w,
+          maxH = bottom ? box.h - y : y + h;
+        let nw = clamp(w + (right ? mx : -mx), MIN, maxW),
+          nh = ratio ? nw / ratio : clamp(h + (bottom ? my : -my), MIN, maxH);
+        if (ratio && nh > maxH) {
+          nh = maxH;
+          nw = nh * ratio;
+        }
+        if (!right) x += w - nw;
+        if (!bottom) y += h - nh;
+        w = nw;
+        h = nh;
+      }
+      setCrop({ x, y, w, h });
+    };
+    const up = () => {
+      drag.current = null;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const done = () => {
+    const im = imgRef.current!,
+      k = im.naturalWidth / box.w,
+      c = document.createElement("canvas");
+    c.width = Math.round(crop.w * k);
+    c.height = Math.round(crop.h * k);
+    c.getContext("2d")!.drawImage(
+      im,
+      crop.x * k,
+      crop.y * k,
+      crop.w * k,
+      crop.h * k,
+      0,
+      0,
+      c.width,
+      c.height,
+    );
+    apply(c.toDataURL("image/png"));
+  };
+  return (
+    <Modal close={close}>
+      <div className="modal-head">
+        <div>
+          <p className="eyebrow">EDIT IMAGE</p>
+          <h2>Crop image</h2>
+          <p>Drag the frame to reposition it, or pull a corner to resize.</p>
+        </div>
+        <button className="icon-button" onClick={close}>
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="crop-ratios">
+        {cropRatios.map(([label, r]) => (
+          <button
+            key={label}
+            className={ratio === r ? "active" : ""}
+            onClick={() => {
+              setRatio(r);
+              fit(r);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="crop-stage">
+        <div
+          className="crop-canvas"
+          style={{ width: box.w || undefined, height: box.h || undefined }}
+        >
+          <img
+            ref={imgRef}
+            src={src}
+            alt=""
+            onLoad={loaded}
+            draggable={false}
+            style={{ width: box.w || undefined, height: box.h || undefined }}
+          />
+          {box.w > 0 && (
+            <div
+              className="crop-rect"
+              style={{ left: crop.x, top: crop.y, width: crop.w, height: crop.h }}
+              onPointerDown={down("move")}
+            >
+              <i className="grid-v" />
+              <i className="grid-h" />
+              {["nw", "ne", "sw", "se"].map((c) => (
+                <span key={c} className={`crop-handle ${c}`} onPointerDown={down(c)} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="modal-actions">
+        <span className="crop-size">
+          {box.w
+            ? `${Math.round(crop.w * (imgRef.current!.naturalWidth / box.w))} × ${Math.round(crop.h * (imgRef.current!.naturalWidth / box.w))} px`
+            : ""}
+        </span>
+        <button className="button secondary" onClick={close}>
+          Cancel
+        </button>
+        <button className="button primary" disabled={!box.w} onClick={done}>
+          <Icon name="crop" size={15} /> Apply crop
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function EditorPage({
+  subject,
+  lesson,
+  subparts,
+  setSubparts,
+  subpartId,
+  goSubparts,
+  goDashboard,
+  toast,
+}: any) {
+  const subpart = subparts.find((s: any) => s.id === subpartId),
+    latest = subpart.versions[0];
+  const editorRef = useRef<HTMLDivElement>(null),
+    fileRef = useRef<HTMLInputElement>(null),
+    imageRef = useRef<HTMLInputElement>(null);
+  const [title, setTitle] = useState(subpart.title),
+    [content, setContent] = useState(latest.content),
+    [viewVersion, setViewVersion] = useState(latest.number),
+    [history, setHistory] = useState(false),
+    [dirty, setDirty] = useState(false),
+    [pendingLeave, setPendingLeave] = useState(false),
+    [publish, setPublish] = useState(false),
+    [pdf, setPdf] = useState({ name: "", url: "" }),
+    [refPdfs, setRefPdfs] = useState<RefPdf[]>([]),
+    [expanded, setExpanded] = useState(false),
+    [assistantWidth, setAssistantWidth] = useState(() => {
+      const saved = Number(window.localStorage.getItem("study-go-assistant-width"));
+      return saved >= 320 && saved <= 720 ? saved : 520;
+    });
+  const viewed = subpart.versions.find((v: any) => v.number === viewVersion),
+    readOnly = viewVersion !== latest.number;
+  useEffect(() => {
+    if (editorRef.current) {
+      editorRef.current.innerHTML = viewed.content;
+      prepareMedia(editorRef.current);
+    }
+  }, [viewVersion]);
+  const [media, setMedia] = useState<HTMLElement | null>(null),
+    [cropping, setCropping] = useState<HTMLImageElement | null>(null);
+  useMovableMedia(editorRef, !readOnly, () => setDirty(true), setMedia);
+  useEffect(() => {
+    if (readOnly) setMedia(null);
+  }, [readOnly]);
+  useEffect(() => {
+    window.localStorage.setItem("study-go-assistant-width", String(Math.round(assistantWidth)));
+  }, [assistantWidth]);
+  const updateSubpart = (status: Status, forcedContent?: string) => {
+    const html = forcedContent ?? editorRef.current?.innerHTML ?? content;
+    const newVersion = {
+      number: subpart.versions[0].number + 1,
+      status,
+      date: "Today",
+      content: html,
+    };
+    setSubparts((all: any[]) =>
+      all.map((s) =>
+        s.id === subpartId ? { ...s, title, status, versions: [newVersion, ...s.versions] } : s,
+      ),
+    );
+    setContent(html);
+    setViewVersion(newVersion.number);
+    setDirty(false);
+    return newVersion;
+  };
+  const saveDraft = () => {
+    updateSubpart("Draft");
+    toast("Draft saved");
+  };
+  const attemptBack = () => (dirty ? setPendingLeave(true) : goSubparts());
+  const insert = (html: string) => {
+    setViewVersion(latest.number);
+    setTimeout(() => {
+      editorRef.current?.focus();
+      document.execCommand("insertHTML", false, html);
+      prepareMedia(editorRef.current);
+      setDirty(true);
+    }, 0);
+  };
+  const restore = () => {
+    const v = viewed;
+    setContent(v.content);
+    setViewVersion(latest.number);
+    setTimeout(() => {
+      if (editorRef.current) {
+        editorRef.current.innerHTML = v.content;
+        prepareMedia(editorRef.current);
+      }
+      setDirty(true);
+    }, 0);
+    toast(`Version #${v.number} restored for editing`);
+  };
+  return (
+    <>
+      <InnerHeader
+        subject={subject.fullName}
+        lesson={lesson.title}
+        onBack={attemptBack}
+        goDashboard={goDashboard}
+        goSubject={attemptBack}
+      />
+      <main
+        className={`editor-page ${expanded ? "assistant-open" : ""}`}
+        style={
+          expanded
+            ? ({ "--assistant-width": `${assistantWidth}px` } as React.CSSProperties)
+            : undefined
+        }
+      >
+        <div className="editor-top">
+          <div className="editable-title">
+            <input
+              value={title}
+              disabled={readOnly}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setDirty(true);
+              }}
+            />
+            <button onClick={() => setHistory(!history)}>
+              View <Icon name="chevron" size={15} />
+            </button>
+            {history && (
+              <div className="dropdown history-menu">
+                <strong>Version history</strong>
+                {subpart.versions.map((v: any, i: number) => (
+                  <button
+                    key={v.number}
+                    onClick={() => {
+                      setViewVersion(v.number);
+                      setHistory(false);
+                    }}
+                  >
+                    <span>
+                      Version #{v.number} {i === 0 && "(latest)"}
+                    </span>
+                    <small>
+                      <StatusBadge status={v.status} /> {v.date}
+                    </small>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="version-label">
+            <small>CURRENT VERSION</small>
+            <strong>Version #{latest.number} · latest</strong>
+          </div>
+        </div>
+        {readOnly && (
+          <div className="version-banner">
+            <div>
+              <strong>You are viewing Version #{viewVersion}</strong>
+              <span>This is a read-only snapshot from {viewed.date}.</span>
+            </div>
+            <div>
+              <button onClick={restore}>Restore this version</button>
+              <button onClick={() => setViewVersion(latest.number)}>Back to latest</button>
+            </div>
+          </div>
+        )}
+        <p className="editor-label">
+          TEXT EDITOR
+          {!readOnly && (
+            <span> · Drag an image to move it · Click an image to resize or crop it</span>
+          )}
+        </p>
+        <div className={`editor-columns ${expanded ? "assistant-expanded" : ""}`}>
+          <div className="editor-main">
+            <section className="editor-card">
+              <Toolbar
+                editorRef={editorRef}
+                readOnly={readOnly}
+                insertImage={() => imageRef.current?.click()}
+              />
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/pdf"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    const item = { name: f.name, url: URL.createObjectURL(f) };
+                    setPdf(item);
+                    setRefPdfs((list) => [...list, item]);
+                  }
+                  e.target.value = "";
+                }}
+              />
+              <input
+                ref={imageRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f)
+                    insert(`<img src="${URL.createObjectURL(f)}" alt="Uploaded lesson content" />`);
+                }}
+              />
+              <div
+                ref={editorRef}
+                className="content-editor"
+                contentEditable={!readOnly}
+                suppressContentEditableWarning
+                onInput={() => setDirty(true)}
+              />
+            </section>
+            <div className="sticky-actions editor-actions">
+              <div>
+                <StatusBadge status={dirty ? "Edited – unpublished changes" : latest.status} />
+                <span>{dirty ? "Changes not saved yet" : "All changes saved"}</span>
+              </div>
+              <div>
+                <button className="button secondary" disabled={readOnly} onClick={saveDraft}>
+                  Save as a Draft
+                </button>
+                <button
+                  className="button primary"
+                  disabled={readOnly}
+                  onClick={() => setPublish(true)}
+                >
+                  Publish to Students
+                </button>
+              </div>
+            </div>
+          </div>
+          <aside className="editor-sidebar">
+            <AIAssistant
+              expanded={expanded}
+              setExpanded={setExpanded}
+              insertContent={insert}
+              referencePdfs={refPdfs}
+              onPdfsUploaded={(items: RefPdf[]) => setRefPdfs((list) => [...list, ...items])}
+              resizable
+              width={assistantWidth}
+              onWidthChange={setAssistantWidth}
+            />
+            <TextBookPanel
+              pdfs={refPdfs}
+              active={pdf.url ? pdf : null}
+              choose={setPdf}
+              onUpload={() => fileRef.current?.click()}
+            />
+          </aside>
+        </div>
+      </main>
+      {media && !readOnly && (
+        <MediaTools
+          el={media}
+          onChange={() => setDirty(true)}
+          onClose={() => setMedia(null)}
+          onCrop={(img) => setCropping(img)}
+        />
+      )}
+      {cropping && (
+        <CropModal
+          src={cropping.src}
+          close={() => setCropping(null)}
+          apply={(url) => {
+            cropping.src = url;
+            setCropping(null);
+            setDirty(true);
+          }}
+        />
+      )}
+      {publish && (
+        <ConfirmationDialog
+          title="Publish this version?"
+          text={`Publish this version to all students following ${subject.fullName}?`}
+          confirmLabel="Publish"
+          close={() => setPublish(false)}
+          confirm={() => {
+            updateSubpart("Published");
+            setPublish(false);
+            toast("Published to students");
+          }}
+        />
+      )}
+      {pendingLeave && (
+        <Modal close={() => setPendingLeave(false)} small>
+          <div className="confirm-icon warn-icon">
+            <Icon name="clock" />
+          </div>
+          <h2>You have unsaved changes</h2>
+          <p className="confirm-text">
+            Save your work as a draft before leaving, or discard your latest changes.
+          </p>
+          <div className="modal-actions split">
+            <button className="button danger-text" onClick={goSubparts}>
+              Discard
+            </button>
+            <button
+              className="button primary"
+              onClick={() => {
+                saveDraft();
+                goSubparts();
+              }}
+            >
+              Save as Draft
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function Modal({ children, close, small = false }: any) {
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className={`modal ${small ? "modal-small" : ""}`}>{children}</div>
+    </div>
+  );
+}
+
+function QuestionCard({ question, number, update, remove, duplicate }: any) {
+  const [menu, setMenu] = useState(false),
+    [editing, setEditing] = useState(false),
+    [preview, setPreview] = useState(false),
+    [results, setResults] = useState(false),
+    [form, setForm] = useState(question);
+  if (editing)
+    return (
+      <article className="question-card edit-question">
+        <div className="question-main">
+          <div className="card-label">EDIT QUESTION {number}</div>
+          <label>
+            Question text
+            <textarea
+              value={form.text}
+              onChange={(e) => setForm({ ...form, text: e.target.value })}
+            />
+          </label>
+          <div className="option-edit">
+            {form.options.map((o: string, i: number) => (
+              <label key={i}>
+                <input
+                  type="radio"
+                  checked={form.correct === i}
+                  onChange={() => setForm({ ...form, correct: i })}
+                />
+                <span>{String.fromCharCode(65 + i)}</span>
+                <input
+                  value={o}
+                  onChange={(e) => {
+                    const options = [...form.options];
+                    options[i] = e.target.value;
+                    setForm({ ...form, options });
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          <div className="edit-grid">
+            <label>
+              Hint
+              <input
+                value={form.hint}
+                onChange={(e) => setForm({ ...form, hint: e.target.value })}
+              />
+            </label>
+            <label>
+              Bloom level
+              <select
+                value={form.level}
+                onChange={(e) => setForm({ ...form, level: Number(e.target.value) })}
+              >
+                {demoData.bloomLevels.map((x, i) => (
+                  <option value={i + 1} key={x}>
+                    Level {i + 1} – {x}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label>
+            Explanation
+            <textarea
+              value={form.explanation}
+              onChange={(e) => setForm({ ...form, explanation: e.target.value })}
+            />
+          </label>
+          <div className="inline-actions">
+            <button className="button secondary" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+            <button
+              className="button primary"
+              onClick={() => {
+                update(form);
+                setEditing(false);
+              }}
+            >
+              Save changes
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  return (
+    <>
+      <article className="question-card">
+        <div className="question-main">
+          <div className="question-head">
+            <span className="card-label">QUESTION {number}</span>
+            <div>
+              <button className="view-button" onClick={() => setMenu(!menu)}>
+                View <Icon name="chevron" size={15} />
+              </button>
+              {menu && (
+                <div className="dropdown question-menu">
+                  {[
+                    ["Edit", () => setEditing(true)],
+                    ["Preview as student", () => setPreview(true)],
+                    ["View results", () => setResults(true)],
+                    ["Duplicate", duplicate],
+                    ["Delete", remove],
+                  ].map(([label, fn]: any) => (
+                    <button
+                      key={label}
+                      onClick={() => {
+                        fn();
+                        setMenu(false);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <h3>{question.text}</h3>
+          <div className="options">
+            {question.options.map((o: string, i: number) => (
+              <div key={o} className={i === question.correct ? "correct" : ""}>
+                <span>{String.fromCharCode(65 + i)}</span>
+                <p>{o}</p>
+                {i === question.correct && (
+                  <b>
+                    <Icon name="check" size={14} /> Correct
+                  </b>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="attempted">
+          <span>
+            <Icon name="users" />
+          </span>
+          <strong>{question.attempted}</strong>
+          <small>
+            students
+            <br />
+            attempted
+          </small>
+        </div>
+      </article>
+      {preview && (
+        <Modal close={() => setPreview(false)}>
+          <div className="modal-head">
+            <div>
+              <p className="eyebrow">STUDENT PREVIEW</p>
+              <h2>Question {number}</h2>
+            </div>
+            <button className="icon-button" onClick={() => setPreview(false)}>
+              <Icon name="close" />
+            </button>
+          </div>
+          <div className="student-preview">
+            <h3>{question.text}</h3>
+            {question.options.map((o: string, i: number) => (
+              <label key={o}>
+                <input type="radio" name="preview" />
+                <span>{String.fromCharCode(65 + i)}</span>
+                {o}
+              </label>
+            ))}
+          </div>
+          <div className="modal-actions">
+            <button className="button primary" onClick={() => setPreview(false)}>
+              Done
+            </button>
+          </div>
+        </Modal>
+      )}
+      {results && (
+        <Modal close={() => setResults(false)}>
+          <div className="modal-head">
+            <div>
+              <p className="eyebrow">QUESTION RESULTS</p>
+              <h2>Class answer breakdown</h2>
+            </div>
+            <button className="icon-button" onClick={() => setResults(false)}>
+              <Icon name="close" />
+            </button>
+          </div>
+          <div className="result-summary">
+            <strong>
+              {Math.round((question.counts[question.correct] / question.attempted) * 100)}%
+            </strong>
+            <span>answered correctly</span>
+          </div>
+          <div className="result-bars">
+            {question.options.map((o: string, i: number) => (
+              <div key={o}>
+                <div>
+                  <span>
+                    {String.fromCharCode(65 + i)}. {o}
+                  </span>
+                  <strong>{question.counts[i]} students</strong>
+                </div>
+                <i>
+                  <b style={{ width: `${(question.counts[i] / question.attempted) * 100}%` }} />
+                </i>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function QuizBuilder({ subject, lesson, goBack, goDashboard, toast }: any) {
+  const [questions, setQuestions] = useState<Question[]>(demoData.questions),
+    [expanded, setExpanded] = useState(false),
+    [selectedTemplate, setSelectedTemplate] = useState(""),
+    [publish, setPublish] = useState(false),
+    [status, setStatus] = useState<Status>("Draft");
+  const addQuestion = (text: string, level: number) =>
+    setQuestions((q) => [
+      ...q,
+      {
+        id: Date.now(),
+        level,
+        text,
+        options: ["Option A", "Option B", "Option C"],
+        correct: 0,
+        hint: "Think about the definition of powers.",
+        explanation: "Review the worked examples.",
+        attempted: 0,
+        counts: [0, 0, 0],
+      },
+    ]);
+  const useTemplate = () => {
+    addQuestion("Which expression is equivalent to 6²?", 1);
+    addQuestion("Apply a law of indices to simplify 2³ × 2².", 3);
+    setSelectedTemplate("");
+    toast("Template added to quiz");
+  };
+  return (
+    <>
+      <InnerHeader
+        subject={subject.fullName}
+        lesson={`${lesson.title} – Quiz`}
+        onBack={goBack}
+        goDashboard={goDashboard}
+        goSubject={goBack}
+      />
+      <main className="quiz-page">
+        <div className="section-title">
+          <div>
+            <p className="eyebrow">ASSESSMENT BUILDER</p>
+            <h1>{lesson.title} Quiz</h1>
+            <p>{questions.length} questions across 6 Bloom levels</p>
+          </div>
+          <StatusBadge status={status} />
+        </div>
+        <div className="quiz-columns">
+          <section>
+            {demoData.bloomLevels.map((name, idx) => {
+              const level = idx + 1,
+                qs = questions.filter((q) => q.level === level);
+              return (
+                <div className="bloom-group" key={name}>
+                  <div className="bloom-heading">
+                    <span>{level}</span>
+                    <div>
+                      <small>BLOOM LEVEL {level}</small>
+                      <h2>{name}</h2>
+                    </div>
+                    <em>
+                      {qs.length} {qs.length === 1 ? "question" : "questions"}
+                    </em>
+                  </div>
+                  {qs.map((q, i) => (
+                    <QuestionCard
+                      key={q.id}
+                      question={q}
+                      number={questions.indexOf(q) + 1}
+                      update={(next: Question) =>
+                        setQuestions((all) => all.map((x) => (x.id === q.id ? next : x)))
+                      }
+                      remove={() => setQuestions((all) => all.filter((x) => x.id !== q.id))}
+                      duplicate={() => setQuestions((all) => [...all, { ...q, id: Date.now() }])}
+                    />
+                  ))}
+                  <button
+                    className="add-question"
+                    onClick={() => addQuestion("Type your new question here…", level)}
+                  >
+                    <Icon name="plus" /> Add question
+                  </button>
+                </div>
+              );
+            })}
+          </section>
+          <aside className="quiz-sidebar">
+            <AIAssistant
+              mode="quiz"
+              expanded={expanded}
+              setExpanded={setExpanded}
+              addQuestion={addQuestion}
+            />
+            <section className="side-panel quiz-templates">
+              <div className="panel-heading">
+                <div>
+                  <span className="tiny-icon orange">
+                    <Icon name="book" size={16} />
+                  </span>
+                  <div>
+                    <small>REUSE & ADAPT</small>
+                    <h3>Past Templates for Quizzes</h3>
+                  </div>
+                </div>
+              </div>
+              {demoData.quizTemplates.map((t, i) => (
+                <button key={t} onClick={() => setSelectedTemplate(t)}>
+                  <span className="template-num">{String(i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <strong>{t}</strong>
+                    <small>{10 - i * 2} questions · Used last term</small>
+                  </div>
+                  <b>→</b>
+                </button>
+              ))}
+            </section>
+          </aside>
+        </div>
+        <div className="sticky-actions">
+          <div>
+            <StatusBadge status={status} />
+            <span>{questions.length} questions ready</span>
+          </div>
+          <div>
+            <button
+              className="button secondary"
+              onClick={() => {
+                setStatus("Draft");
+                toast("Quiz draft saved");
+              }}
+            >
+              Save as a Draft
+            </button>
+            <button className="button primary" onClick={() => setPublish(true)}>
+              Publish to Students
+            </button>
+          </div>
+        </div>
+      </main>
+      {selectedTemplate && (
+        <Modal close={() => setSelectedTemplate("")}>
+          <div className="modal-head">
+            <div>
+              <p className="eyebrow">QUIZ TEMPLATE</p>
+              <h2>{selectedTemplate}</h2>
+              <p>Preview of questions included in this template.</p>
+            </div>
+            <button className="icon-button" onClick={() => setSelectedTemplate("")}>
+              <Icon name="close" />
+            </button>
+          </div>
+          <div className="template-preview">
+            <div>
+              <span>01</span>
+              <p>Recall the meaning of a base and exponent.</p>
+              <StatusBadge status="Remember" />
+            </div>
+            <div>
+              <span>02</span>
+              <p>Apply a law of indices to simplify an expression.</p>
+              <StatusBadge status="Apply" />
+            </div>
+            <div>
+              <span>03</span>
+              <p>Explain your reasoning using a worked example.</p>
+              <StatusBadge status="Understand" />
+            </div>
+          </div>
+          <div className="modal-actions">
+            <button className="button secondary" onClick={() => setSelectedTemplate("")}>
+              Cancel
+            </button>
+            <button className="button primary" onClick={useTemplate}>
+              Use template
+            </button>
+          </div>
+        </Modal>
+      )}
+      {publish && (
+        <ConfirmationDialog
+          title="Publish this quiz?"
+          text={`Publish this quiz to all students following ${subject.fullName}?`}
+          confirmLabel="Publish"
+          close={() => setPublish(false)}
+          confirm={() => {
+            setStatus("Published");
+            setPublish(false);
+            toast("Published to students");
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function ProgressPage({ subject, lesson, goBack, goDashboard }: any) {
+  const [search, setSearch] = useState(""),
+    [sort, setSort] = useState<{ key: string; dir: number }>({ key: "name", dir: 1 });
+  const students = useMemo(
+    () =>
+      demoData.students
+        .filter((s) => s.name.toLowerCase().includes(search.toLowerCase()))
+        .sort((a: any, b: any) => {
+          const x = a[sort.key],
+            y = b[sort.key];
+          return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir;
+        }),
+    [search, sort],
+  );
+  const sortBy = (key: string) => setSort((s) => ({ key, dir: s.key === key ? -s.dir : 1 }));
+  const avg = Math.round(
+      demoData.students.reduce((n, s) => n + s.completion, 0) / demoData.students.length,
+    ),
+    score = (demoData.students.reduce((n, s) => n + s.score, 0) / demoData.students.length).toFixed(
+      1,
+    );
+  return (
+    <>
+      <InnerHeader
+        subject={subject.fullName}
+        lesson={`${lesson.title} – Student Progress`}
+        onBack={goBack}
+        goDashboard={goDashboard}
+        goSubject={goBack}
+      />
+      <main className="page progress-page">
+        <div className="section-title">
+          <div>
+            <p className="eyebrow">LEARNING ANALYTICS</p>
+            <h1>Student Progress</h1>
+            <p>Live overview for {lesson.title} · Last updated today</p>
+          </div>
+          <button className="button secondary">Export report</button>
+        </div>
+        <div className="summary-grid">
+          {[
+            {
+              label: "Students following",
+              value: subject.students,
+              note: "10 shown in demo",
+              icon: "users",
+            },
+            { label: "Average completion", value: `${avg}%`, note: "+8% this week", icon: "chart" },
+            {
+              label: "Average quiz score",
+              value: `${score}/18`,
+              note: "Class average",
+              icon: "check",
+            },
+            { label: "Students not started", value: "2", note: "Need attention", icon: "clock" },
+          ].map((x, i) => (
+            <div className={`summary-card sum-${i}`} key={x.label}>
+              <span>
+                <Icon name={x.icon} />
+              </span>
+              <div>
+                <small>{x.label}</small>
+                <strong>{x.value}</strong>
+                <em>{x.note}</em>
+              </div>
+            </div>
+          ))}
+        </div>
+        <section className="table-card">
+          <div className="table-head">
+            <div>
+              <h2>All students</h2>
+              <span>{students.length} records</span>
+            </div>
+            <div className="searchbox">
+              <Icon name="search" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search student..."
+              />
+            </div>
+          </div>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    ["name", "Student name"],
+                    ["completion", "Completion"],
+                    ["score", "Quiz score"],
+                    ["lastActive", "Last active"],
+                    ["status", "Status"],
+                  ].map(([key, label]) => (
+                    <th key={key}>
+                      <button onClick={() => sortBy(key)}>
+                        {label} <span>{sort.key === key ? (sort.dir === 1 ? "↑" : "↓") : "↕"}</span>
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {students.map((s, i) => (
+                  <tr key={s.id}>
+                    <td>
+                      <span className={`avatar av-${i % 5}`}>{s.initials}</span>
+                      <strong>{s.name}</strong>
+                    </td>
+                    <td>
+                      <div className="progress-cell">
+                        <strong>{s.completion}%</strong>
+                        <i>
+                          <b style={{ width: `${s.completion}%` }} />
+                        </i>
+                      </div>
+                    </td>
+                    <td>
+                      <strong>{s.score ? `${s.score}/18` : "—"}</strong>
+                    </td>
+                    <td>{s.lastActive}</td>
+                    <td>
+                      <span
+                        className={`student-status ${s.status.toLowerCase().replace(" ", "-")}`}
+                      >
+                        {s.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </>
+  );
+}
+
+function Toast({ message }: { message: string }) {
+  return (
+    <div className="toast">
+      <span>
+        <Icon name="check" />
+      </span>
+      {message}
+    </div>
+  );
+}
+
+const starterSubparts = (l: Lesson) =>
+  [
+    [
+      "intro",
+      `Introduction to ${l.title}`,
+      `<h1>Introduction to ${l.title}</h1><p>In this lesson, students will explore <strong>${l.title.toLowerCase()}</strong> and why it matters in everyday life.</p><h2>Learning objectives</h2><ul><li>Explain what ${l.title.toLowerCase()} means in their own words</li><li>Recognise ${l.title.toLowerCase()} in real-world examples</li><li>Use the key vocabulary correctly</li></ul><h2>Starter question</h2><p>Where might you have seen ${l.title.toLowerCase()} before? Write down one example.</p>`,
+    ],
+    [
+      "key-ideas",
+      "Key ideas and worked examples",
+      `<h1>Key ideas and worked examples</h1><p>Introduce the main idea of ${l.title.toLowerCase()} step by step.</p><h2>Key idea</h2><p>Describe the rule or concept here.</p><h2>Worked example</h2><p><strong>Example 1:</strong> Show a complete solution, explaining each step.</p><p><strong>Example 2:</strong> Add a slightly harder example.</p>`,
+    ],
+    [
+      "practice",
+      "Practice and review",
+      `<h1>Practice and review</h1><p>Give students a chance to apply what they learned about ${l.title.toLowerCase()}.</p><h2>Try these</h2><ol><li>Question 1</li><li>Question 2</li><li>Question 3</li></ol><h2>Summary</h2><p>Recap the most important points from this lesson.</p>`,
+    ],
+  ].map(([id, title, content], i) => ({
+    id: `${l.id}-${id}`,
+    title: `Subpart ${i + 1} – ${title}`,
+    status: "Draft" as Status,
+    versions: [{ number: 1, status: "Draft" as Status, date: "Today", content }],
+  }));
+
+export default function App() {
+  const [screen, setScreen] = useState<Screen>("auth"),
+    [user, setUser] = useState<User | null>(null),
+    [grade, setGrade] = useState(8),
+    [subjectId, setSubjectId] = useState("maths"),
+    [lesson, setLesson] = useState<Lesson | null>(null),
+    [subpartId, setSubpartId] = useState("intro"),
+    [lessons, setLessons] = useState<any>(demoData.lessons),
+    [subpartsByLesson, setSubpartsByLesson] = useState<Record<string, any[]>>({
+      powers: demoData.subparts,
+    }),
+    [toastMessage, setToastMessage] = useState("");
+  const subject = demoData.subjects.find((s) => s.id === subjectId)!;
+  const toast = (message: string) => {
+    setToastMessage(message);
+    window.setTimeout(() => setToastMessage(""), 2800);
+  };
+  const dashboard = () => setScreen("dashboard"),
+    goSubject = () => setScreen("subject");
+  const openSubject = (id: string) => {
+    setSubjectId(id);
+    setScreen("subject");
+  };
+  // Each lesson owns its subparts; a lesson opened for the first time is seeded with starter drafts.
+  const openLesson = (l: Lesson) => {
+    setSubpartsByLesson((all) => (all[l.id] ? all : { ...all, [l.id]: starterSubparts(l) }));
+    setLesson(l);
+    setScreen("subparts");
+  };
+  const subparts = lesson ? (subpartsByLesson[lesson.id] ?? []) : [];
+  const setSubparts = (update: any[] | ((list: any[]) => any[])) =>
+    lesson &&
+    setSubpartsByLesson((all) => ({
+      ...all,
+      [lesson.id]: typeof update === "function" ? update(all[lesson.id] ?? []) : update,
+    }));
+  const patterns: Record<string, string> = { maths: mathsPattern, science: sciencePattern };
+  const pattern = patterns[subjectId];
+  const themed = !["auth", "grades", "dashboard"].includes(screen) && !!pattern;
+  if (!user || screen === "auth")
+    return (
+      <AuthScreen
+        onAuth={(u) => {
+          setUser(u);
+          setScreen("grades");
+        }}
+      />
+    );
+  return (
+    <GradeContext.Provider value={grade}>
+      <div
+        className={`app ${themed ? "theme-maths" : ""}`}
+        style={
+          themed ? ({ "--subject-pattern": `url(${pattern})` } as React.CSSProperties) : undefined
+        }
+      >
+        <NavBar
+          user={user}
+          goHome={() => setScreen("grades")}
+          logout={() => {
+            setUser(null);
+            setScreen("auth");
+          }}
+        />
+        {screen === "grades" && (
+          <GradesScreen
+            user={user}
+            openGrade={(g) => {
+              setGrade(g);
+              setScreen("dashboard");
+            }}
+          />
+        )}
+        {screen === "dashboard" && (
+          <Dashboard
+            openSubject={openSubject}
+            grade={grade}
+            role={user.role}
+            changeGrade={() => setScreen("grades")}
+          />
+        )}
+        {screen === "subject" && (
+          <SubjectPage
+            subjectId={subjectId}
+            lessons={lessons}
+            setLessons={setLessons}
+            openLesson={openLesson}
+            openProgress={(l: Lesson) => {
+              setLesson(l);
+              setScreen("progress");
+            }}
+            toast={toast}
+            goDashboard={dashboard}
+          />
+        )}
+        {screen === "subparts" && lesson && (
+          <SubpartsPage
+            subject={subject}
+            lesson={lesson}
+            subparts={subparts}
+            setSubparts={setSubparts}
+            openEditor={(id: string) => {
+              setSubpartId(id);
+              setScreen("editor");
+            }}
+            openQuiz={() => setScreen("quiz")}
+            goSubject={goSubject}
+            goDashboard={dashboard}
+          />
+        )}
+        {screen === "editor" && lesson && (
+          <EditorPage
+            subject={subject}
+            lesson={lesson}
+            subparts={subparts}
+            setSubparts={setSubparts}
+            subpartId={subpartId}
+            goSubparts={() => setScreen("subparts")}
+            goDashboard={dashboard}
+            toast={toast}
+          />
+        )}
+        {screen === "quiz" && lesson && (
+          <QuizBuilder
+            subject={subject}
+            lesson={lesson}
+            goBack={() => setScreen("subparts")}
+            goDashboard={dashboard}
+            toast={toast}
+          />
+        )}
+        {screen === "progress" && lesson && (
+          <ProgressPage
+            subject={subject}
+            lesson={lesson}
+            goBack={goSubject}
+            goDashboard={dashboard}
+          />
+        )}
+        {toastMessage && <Toast message={toastMessage} />}
+      </div>
+    </GradeContext.Provider>
+  );
+}
