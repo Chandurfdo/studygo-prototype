@@ -932,6 +932,43 @@ p {
   flex-direction: column;
   gap: 11px;
 }
+.status-filter {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #dfe2ea;
+  border-radius: 10px;
+}
+.status-filter button {
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
+.status-filter button:hover {
+  color: var(--ink);
+  background: #f3f4f7;
+}
+.status-filter button.active {
+  background: var(--primary);
+  color: #fff;
+}
+.status-filter button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.subpart-empty {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 6px 0;
+}
 .subpart-row {
   min-height: 82px;
   background: #fff;
@@ -962,6 +999,7 @@ p {
 .subpart-row h3 {
   margin: 0;
   font-size: 14px;
+  font-weight: 600;
 }
 .subpart-version {
   display: flex;
@@ -977,11 +1015,6 @@ p {
   color: #737c8f;
   font-weight: 600;
   white-space: nowrap;
-}
-.subpart-version b {
-  font-size: 17px;
-  color: var(--primary);
-  margin-left: 5px;
 }
 .subpart-actions {
   display: flex;

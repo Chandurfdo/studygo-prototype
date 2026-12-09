@@ -1072,6 +1072,16 @@ function SubpartsPage({
     setSubparts((x: any) => [...x, next]);
     openEditor(next.id);
   };
+  const [statusFilter, setStatusFilter] = useState<"All" | "Published" | "Draft">("All");
+  const group = (s: any) => (s.status === "Published" ? "Published" : "Draft");
+  const counts = {
+    All: subparts.length,
+    Published: subparts.filter((s: any) => group(s) === "Published").length,
+    Draft: subparts.filter((s: any) => group(s) === "Draft").length,
+  };
+  const shown = subparts
+    .map((s: any, i: number) => ({ s, i }))
+    .filter(({ s }: any) => statusFilter === "All" || group(s) === statusFilter);
   return (
     <>
       <InnerHeader
@@ -1097,7 +1107,27 @@ function SubpartsPage({
         </div>
         <div className="subpart-layout">
           <div className="subpart-list">
-            {subparts.map((s: any, i: number) => (
+            <div className="status-filter" role="group" aria-label="Filter subparts by status">
+              {(["All", "Published", "Draft"] as const).map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={statusFilter === opt}
+                  className={statusFilter === opt ? "active" : ""}
+                  onClick={() => setStatusFilter(opt)}
+                >
+                  {opt} ({counts[opt]})
+                </button>
+              ))}
+            </div>
+            {shown.length === 0 && (
+              <p className="subpart-empty">
+                {statusFilter === "All"
+                  ? "No subparts yet."
+                  : `No ${statusFilter.toLowerCase()} subparts yet.`}
+              </p>
+            )}
+            {shown.map(({ s, i }: any) => (
               <button className="subpart-row" key={s.id} onClick={() => openEditor(s.id)}>
                 <span className="subpart-index">{String(i + 1).padStart(2, "0")}</span>
                 <div>
@@ -1106,7 +1136,6 @@ function SubpartsPage({
                 <div className="subpart-version">
                   <span className="version-number">Version {s.versions[0].number}</span>
                   <StatusBadge status={s.status} />
-                  <b>→</b>
                 </div>
               </button>
             ))}
