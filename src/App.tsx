@@ -640,7 +640,6 @@ function LessonCard({
         className="lesson-thumb"
         style={{ "--accent": lesson.color ?? color } as React.CSSProperties}
       >
-        <div className="grid-lines" />
         <span className="hours">
           <Icon name="clock" size={14} /> {lesson.hours} hours
         </span>
