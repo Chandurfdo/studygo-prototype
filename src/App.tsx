@@ -233,12 +233,18 @@ function InnerHeader({
   onBack,
   goDashboard,
   goSubject,
+  children,
+  actions,
 }: {
   subject: string;
   lesson?: string;
   onBack: () => void;
   goDashboard: () => void;
   goSubject: () => void;
+  /** Extra breadcrumb item after the lesson (e.g. the editor's editable title). */
+  children?: React.ReactNode;
+  /** Controls on the right of the bar. */
+  actions?: React.ReactNode;
 }) {
   const grade = useContext(GradeContext);
   return (
@@ -256,7 +262,14 @@ function InnerHeader({
             <strong>{lesson}</strong>
           </>
         )}
+        {children && (
+          <>
+            <span>/</span>
+            {children}
+          </>
+        )}
       </div>
+      {actions && <div className="crumb-actions">{actions}</div>}
     </div>
   );
 }
@@ -1252,7 +1265,15 @@ function Toolbar({
       >
         ↷
       </button>
-      <button className="tool-file" onClick={insertImage}>
+      <button
+        className="tool-file"
+        onClick={insertImage}
+        title={
+          readOnly
+            ? "Insert image"
+            : "Insert image · Drag an image to move it · Click an image to resize or crop it"
+        }
+      >
         <Icon name="image" size={15} /> Image
       </button>
     </div>
@@ -1419,10 +1440,15 @@ function AIAssistant({
   resizable = false,
   width,
   onWidthChange,
+  hideHeading = false,
+  templatesOpen,
+  setTemplatesOpen,
 }: any) {
+  const [ownTemplates, setOwnTemplates] = useState(false),
+    templates = templatesOpen ?? ownTemplates,
+    setTemplates = setTemplatesOpen ?? setOwnTemplates;
   const [input, setInput] = useState(""),
     [messages, setMessages] = useState<any[]>([]),
-    [templates, setTemplates] = useState(false),
     [attachMenu, setAttachMenu] = useState(false),
     [attachments, setAttachments] = useState<Attachment[]>([]);
   const imageRef = useRef<HTMLInputElement>(null),
@@ -1545,27 +1571,30 @@ function AIAssistant({
           onKeyDown={resizeWithKeyboard}
         />
       )}
-      <div className="panel-heading">
-        <div>
-          <span className="tiny-icon purple">
-            <Icon name="sparkle" size={16} />
-          </span>
+      {/* When hidden, the host renders these tools itself (e.g. in its tab bar); expanded view always shows them. */}
+      {(!hideHeading || expanded) && (
+        <div className="panel-heading">
           <div>
-            <small>TEACHING COPILOT</small>
-            <h3>AI Assistant</h3>
+            <span className="tiny-icon purple">
+              <Icon name="sparkle" size={16} />
+            </span>
+            <div>
+              <small>TEACHING COPILOT</small>
+              <h3>AI Assistant</h3>
+            </div>
+          </div>
+          <div className="panel-tools">
+            {mode === "content" && (
+              <button onClick={() => setTemplates(!templates)} title="Past templates">
+                <Icon name="clock" />
+              </button>
+            )}
+            <button onClick={() => setExpanded(!expanded)} title={expanded ? "Collapse" : "Expand"}>
+              <Icon name={expanded ? "close" : "expand"} />
+            </button>
           </div>
         </div>
-        <div className="panel-tools">
-          {mode === "content" && (
-            <button onClick={() => setTemplates(!templates)} title="Past templates">
-              <Icon name="clock" />
-            </button>
-          )}
-          <button onClick={() => setExpanded(!expanded)} title={expanded ? "Collapse" : "Expand"}>
-            <Icon name={expanded ? "close" : "expand"} />
-          </button>
-        </div>
-      </div>
+      )}
       {templates && (
         <div className="templates-popover">
           <strong>Past Templates</strong>
@@ -2196,10 +2225,13 @@ function EditorPage({
     [refPdfs, setRefPdfs] = useState<RefPdf[]>([]),
     [expanded, setExpanded] = useState(false),
     [sideTab, setSideTab] = useState<"ai" | "ref">("ai"),
+    [templatesOpen, setTemplatesOpen] = useState(false),
     [assistantWidth, setAssistantWidth] = useState(() => {
       const saved = Number(window.localStorage.getItem("study-go-assistant-width"));
       return saved >= 320 && saved <= 720 ? saved : 520;
     });
+  // The "Subpart N – " prefix stays in the saved title but isn't shown in the editable field.
+  const titlePrefix = title.match(/^Subpart \d+ – /)?.[0] ?? "";
   const viewed = subpart.versions.find((v: any) => v.number === viewVersion),
     readOnly = viewVersion !== latest.number;
   useEffect(() => {
@@ -2270,27 +2302,15 @@ function EditorPage({
         onBack={attemptBack}
         goDashboard={goDashboard}
         goSubject={attemptBack}
-      />
-      <main
-        className={`editor-page ${expanded ? "assistant-open" : ""}`}
-        style={
-          expanded
-            ? ({ "--assistant-width": `${assistantWidth}px` } as React.CSSProperties)
-            : undefined
-        }
-      >
-        <div className="editor-top">
-          <div className="editable-title">
-            <input
-              value={title}
-              disabled={readOnly}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                setDirty(true);
-              }}
-            />
-            <button onClick={() => setHistory(!history)}>
-              View <Icon name="chevron" size={15} />
+        actions={
+          <div className="version-picker">
+            <button
+              className="view-button"
+              aria-haspopup="menu"
+              aria-expanded={history}
+              onClick={() => setHistory(!history)}
+            >
+              Version {viewVersion} <Icon name="chevron" size={15} />
             </button>
             {history && (
               <div className="dropdown history-menu">
@@ -2314,11 +2334,30 @@ function EditorPage({
               </div>
             )}
           </div>
-          <div className="version-label">
-            <small>CURRENT VERSION</small>
-            <strong>Version #{latest.number} · latest</strong>
-          </div>
-        </div>
+        }
+      >
+        <label className="crumb-title" title="Rename this subpart">
+          <input
+            aria-label="Subpart title"
+            value={title.slice(titlePrefix.length)}
+            disabled={readOnly}
+            size={Math.max(8, title.length - titlePrefix.length)}
+            onChange={(e) => {
+              setTitle(titlePrefix + e.target.value);
+              setDirty(true);
+            }}
+          />
+          {!readOnly && <span aria-hidden="true">✎</span>}
+        </label>
+      </InnerHeader>
+      <main
+        className={`editor-page ${expanded ? "assistant-open" : ""}`}
+        style={
+          expanded
+            ? ({ "--assistant-width": `${assistantWidth}px` } as React.CSSProperties)
+            : undefined
+        }
+      >
         {readOnly && (
           <div className="version-banner">
             <div>
@@ -2331,12 +2370,6 @@ function EditorPage({
             </div>
           </div>
         )}
-        <p className="editor-label">
-          TEXT EDITOR
-          {!readOnly && (
-            <span> · Drag an image to move it · Click an image to resize or crop it</span>
-          )}
-        </p>
         <div className={`editor-columns ${expanded ? "assistant-expanded" : ""}`}>
           <div className="editor-main">
             <section className="editor-card">
@@ -2379,25 +2412,25 @@ function EditorPage({
                 suppressContentEditableWarning
                 onInput={() => setDirty(true)}
               />
+              <div className="editor-actions">
+                <div>
+                  <StatusBadge status={dirty ? "Edited – unpublished changes" : latest.status} />
+                  <span>{dirty ? "Changes not saved yet" : "All changes saved"}</span>
+                </div>
+                <div>
+                  <button className="button secondary" disabled={readOnly} onClick={saveDraft}>
+                    Save as a Draft
+                  </button>
+                  <button
+                    className="button primary"
+                    disabled={readOnly}
+                    onClick={() => setPublish(true)}
+                  >
+                    Publish to Students
+                  </button>
+                </div>
+              </div>
             </section>
-            <div className="sticky-actions editor-actions">
-              <div>
-                <StatusBadge status={dirty ? "Edited – unpublished changes" : latest.status} />
-                <span>{dirty ? "Changes not saved yet" : "All changes saved"}</span>
-              </div>
-              <div>
-                <button className="button secondary" disabled={readOnly} onClick={saveDraft}>
-                  Save as a Draft
-                </button>
-                <button
-                  className="button primary"
-                  disabled={readOnly}
-                  onClick={() => setPublish(true)}
-                >
-                  Publish to Students
-                </button>
-              </div>
-            </div>
           </div>
           <aside className="editor-sidebar">
             <div className="side-tabs-panel">
@@ -2424,6 +2457,25 @@ function EditorPage({
                     <Icon name="book" size={14} /> Reference
                   </button>
                 </div>
+                {sideTab === "ai" && (
+                  <div className="panel-tools">
+                    <button
+                      onClick={() => setTemplatesOpen(!templatesOpen)}
+                      title="Past templates"
+                      aria-label="Past templates"
+                      aria-expanded={templatesOpen}
+                    >
+                      <Icon name="clock" />
+                    </button>
+                    <button
+                      onClick={() => setExpanded(true)}
+                      title="Expand"
+                      aria-label="Expand AI Assistant"
+                    >
+                      <Icon name="expand" />
+                    </button>
+                  </div>
+                )}
               </div>
               {/* Both panes stay mounted so chat history and the open PDF survive tab switches. */}
               <div
@@ -2445,6 +2497,9 @@ function EditorPage({
                   resizable
                   width={assistantWidth}
                   onWidthChange={setAssistantWidth}
+                  hideHeading
+                  templatesOpen={templatesOpen}
+                  setTemplatesOpen={setTemplatesOpen}
                 />
               </div>
               <div
