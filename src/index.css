@@ -1050,6 +1050,11 @@ p {
   margin: 0 auto;
   padding: 26px 38px 90px;
 }
+.editor-page {
+  max-width: 1760px;
+  padding-left: 28px;
+  padding-right: 28px;
+}
 .editor-top {
   display: flex;
   align-items: center;
@@ -1162,7 +1167,7 @@ p {
 }
 .editor-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.78fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(400px, 480px);
   gap: 17px;
   align-items: start;
 }
@@ -3248,4 +3253,107 @@ button.term-chip:hover {
 }
 .editor-actions .button {
   height: 38px;
+}
+
+/* Lesson editor: one sticky side panel with AI Assistant / Reference tabs */
+.editor-sidebar {
+  position: sticky;
+  top: 143px;
+}
+/* Let the expanded Reference overlay sit above the sticky page header. */
+.editor-sidebar:has(.ref-expanded) {
+  position: static;
+}
+.side-tabs-panel {
+  height: calc(100vh - 160px);
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 6px 20px #27345708;
+}
+.side-tabs-bar {
+  flex: none;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.side-tabs-bar .ref-tabs {
+  margin-left: 0;
+}
+.side-tabs-bar .ref-tabs button {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+.side-tab-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.side-tab-pane[hidden] {
+  display: none;
+}
+/* Not when expanded: the expanded AI workspace and Reference overlay keep their own frame. */
+.side-tab-pane > .side-panel:not(.ai-inline-expanded):not(.ref-expanded) {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0 0 14px 14px;
+  box-shadow: none;
+}
+.side-tab-pane > .textbook {
+  overflow: hidden;
+}
+/* Bigger, easier-to-read chat in the lesson editor */
+.editor-sidebar .panel-heading small {
+  font-size: 9px;
+}
+.editor-sidebar .panel-heading h3 {
+  font-size: 15px;
+}
+.editor-sidebar .message {
+  font-size: 13px;
+}
+.editor-sidebar .ai-message > button,
+.editor-sidebar .suggestions button {
+  font-size: 12px;
+}
+.editor-sidebar .ai-empty strong {
+  font-size: 14px;
+}
+.editor-sidebar .ai-empty p {
+  font-size: 12.5px;
+}
+.editor-sidebar .ai-compose {
+  margin: 0 12px 12px;
+}
+.editor-sidebar .ai-input {
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+}
+.editor-sidebar .ai-input input {
+  font-size: 14px;
+  min-height: 44px;
+}
+/* Expanded AI workspace: drop the tab chrome, keep only the floating assistant. */
+.assistant-open .side-tabs-panel,
+.assistant-open .side-tab-pane:not([hidden]) {
+  display: contents;
+}
+.assistant-open .side-tabs-bar {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .editor-sidebar {
+    position: static;
+  }
+  .side-tabs-panel {
+    grid-column: 1 / -1;
+    height: 560px;
+  }
 }

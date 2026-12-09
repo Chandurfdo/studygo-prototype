@@ -2195,6 +2195,7 @@ function EditorPage({
     [pdf, setPdf] = useState({ name: "", url: "" }),
     [refPdfs, setRefPdfs] = useState<RefPdf[]>([]),
     [expanded, setExpanded] = useState(false),
+    [sideTab, setSideTab] = useState<"ai" | "ref">("ai"),
     [assistantWidth, setAssistantWidth] = useState(() => {
       const saved = Number(window.localStorage.getItem("study-go-assistant-width"));
       return saved >= 320 && saved <= 720 ? saved : 520;
@@ -2355,6 +2356,7 @@ function EditorPage({
                     const item = { name: f.name, url: URL.createObjectURL(f) };
                     setPdf(item);
                     setRefPdfs((list) => [...list, item]);
+                    setSideTab("ref");
                   }
                   e.target.value = "";
                 }}
@@ -2398,22 +2400,68 @@ function EditorPage({
             </div>
           </div>
           <aside className="editor-sidebar">
-            <AIAssistant
-              expanded={expanded}
-              setExpanded={setExpanded}
-              insertContent={insert}
-              referencePdfs={refPdfs}
-              onPdfsUploaded={(items: RefPdf[]) => setRefPdfs((list) => [...list, ...items])}
-              resizable
-              width={assistantWidth}
-              onWidthChange={setAssistantWidth}
-            />
-            <TextBookPanel
-              pdfs={refPdfs}
-              active={pdf.url ? pdf : null}
-              choose={setPdf}
-              onUpload={() => fileRef.current?.click()}
-            />
+            <div className="side-tabs-panel">
+              <div className="side-tabs-bar">
+                <div className="ref-tabs" role="tablist" aria-label="Side panel">
+                  <button
+                    role="tab"
+                    id="side-tab-ai"
+                    aria-controls="side-pane-ai"
+                    aria-selected={sideTab === "ai"}
+                    className={sideTab === "ai" ? "active" : ""}
+                    onClick={() => setSideTab("ai")}
+                  >
+                    <Icon name="sparkle" size={14} /> AI Assistant
+                  </button>
+                  <button
+                    role="tab"
+                    id="side-tab-ref"
+                    aria-controls="side-pane-ref"
+                    aria-selected={sideTab === "ref"}
+                    className={sideTab === "ref" ? "active" : ""}
+                    onClick={() => setSideTab("ref")}
+                  >
+                    <Icon name="book" size={14} /> Reference
+                  </button>
+                </div>
+              </div>
+              {/* Both panes stay mounted so chat history and the open PDF survive tab switches. */}
+              <div
+                className="side-tab-pane"
+                id="side-pane-ai"
+                role="tabpanel"
+                aria-labelledby="side-tab-ai"
+                hidden={sideTab !== "ai" && !expanded}
+              >
+                <AIAssistant
+                  expanded={expanded}
+                  setExpanded={setExpanded}
+                  insertContent={insert}
+                  referencePdfs={refPdfs}
+                  onPdfsUploaded={(items: RefPdf[]) => {
+                    setRefPdfs((list) => [...list, ...items]);
+                    if (!expanded) setSideTab("ref");
+                  }}
+                  resizable
+                  width={assistantWidth}
+                  onWidthChange={setAssistantWidth}
+                />
+              </div>
+              <div
+                className="side-tab-pane"
+                id="side-pane-ref"
+                role="tabpanel"
+                aria-labelledby="side-tab-ref"
+                hidden={sideTab !== "ref" || expanded}
+              >
+                <TextBookPanel
+                  pdfs={refPdfs}
+                  active={pdf.url ? pdf : null}
+                  choose={setPdf}
+                  onUpload={() => fileRef.current?.click()}
+                />
+              </div>
+            </div>
           </aside>
         </div>
       </main>
