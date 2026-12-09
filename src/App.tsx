@@ -137,6 +137,13 @@ const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
         <path d="M10 11v5M14 11v5" />
       </>
     ),
+    quiz: (
+      <>
+        <path d="M9 4h6v3H9z" />
+        <path d="M9 5H6v16h12V5h-3" />
+        <path d="m9 14 2 2 4-4" />
+      </>
+    ),
     sparkle: (
       <>
         <path d="m12 3 1.4 4.2L18 9l-4.6 1.8L12 15l-1.4-4.2L6 9l4.6-1.8Z" />
@@ -1112,18 +1119,23 @@ function SubpartsPage({
         </div>
         <div className="subpart-layout">
           <div className="subpart-list">
-            <div className="status-filter" role="group" aria-label="Filter subparts by status">
-              {(["All", "Published", "Draft"] as const).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  aria-pressed={statusFilter === opt}
-                  className={statusFilter === opt ? "active" : ""}
-                  onClick={() => setStatusFilter(opt)}
-                >
-                  {opt} ({counts[opt]})
-                </button>
-              ))}
+            <div className="subpart-toolbar">
+              <div className="status-filter" role="group" aria-label="Filter subparts by status">
+                {(["All", "Published", "Draft"] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    aria-pressed={statusFilter === opt}
+                    className={statusFilter === opt ? "active" : ""}
+                    onClick={() => setStatusFilter(opt)}
+                  >
+                    {opt} ({counts[opt]})
+                  </button>
+                ))}
+              </div>
+              <button className="button primary add-lesson-button" onClick={add}>
+                <Icon name="plus" /> Add subpart
+              </button>
             </div>
             {shown.length === 0 && (
               <p className="subpart-empty">
@@ -1147,21 +1159,19 @@ function SubpartsPage({
                 </div>
               </button>
             ))}
-          </div>
-          <aside className="subpart-actions">
-            <button className="add-content-row" onClick={add}>
-              <span>
-                <Icon name="plus" />
+            <button className="subpart-row quiz-row" onClick={openQuiz}>
+              <span className="subpart-index">
+                <Icon name="quiz" size={20} />
               </span>
               <div>
-                <strong>Add Content</strong>
-                <small>Create a new lesson subpart</small>
+                <h3>Lesson quiz</h3>
+                <p className="quiz-row-meta">{demoData.questions.length} questions</p>
+              </div>
+              <div className="subpart-version">
+                <StatusBadge status="Draft" />
               </div>
             </button>
-            <button className="button primary quiz-link" onClick={openQuiz}>
-              Go to Quiz <span>→</span>
-            </button>
-          </aside>
+          </div>
         </div>
       </main>
     </>
