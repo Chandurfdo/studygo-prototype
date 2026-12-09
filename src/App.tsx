@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { demoData, Status } from "./data";
+import { demoData, lessonColors, Status } from "./data";
 import mathsPattern from "./assets/maths-pattern.png";
 import sciencePattern from "./assets/science-pattern.png";
 import authPhoto from "./assets/auth-classroom.jpg";
@@ -13,7 +13,14 @@ type Screen =
   | "editor"
   | "quiz"
   | "progress";
-type Lesson = { id: string; title: string; topic: number; status: Status; hours: number };
+type Lesson = {
+  id: string;
+  title: string;
+  topic: number;
+  status: Status;
+  hours: number;
+  color?: string;
+};
 type Question = (typeof demoData.questions)[number];
 type Role = "Teacher" | "Student";
 type User = { name: string; email: string; phone: string; role: Role };
@@ -629,8 +636,10 @@ function LessonCard({
         </div>
         <StatusBadge status={lesson.status} />
       </div>
-      <div className="lesson-thumb" style={{ "--accent": color } as React.CSSProperties}>
-        <span className="lesson-symbol">{lesson.topic % 2 ? "xⁿ" : "÷"}</span>
+      <div
+        className="lesson-thumb"
+        style={{ "--accent": lesson.color ?? color } as React.CSSProperties}
+      >
         <div className="grid-lines" />
         <span className="hours">
           <Icon name="clock" size={14} /> {lesson.hours} hours
@@ -669,12 +678,13 @@ function AddLessonModal({
   syllabus: { topic: number; name: string }[];
   existingTopics: number[];
   close: () => void;
-  create: (topic: number, hours: number) => void;
+  create: (topic: number, hours: number, color: string) => void;
 }) {
   const [filter, setFilter] = useState("By Name"),
     [search, setSearch] = useState(""),
     [selected, setSelected] = useState<number | null>(null),
-    [hours, setHours] = useState("");
+    [hours, setHours] = useState(""),
+    [color, setColor] = useState(lessonColors[0].value);
   const filtered = syllabus.filter((x) =>
     filter === "By Name"
       ? x.name.toLowerCase().includes(search.toLowerCase())
@@ -745,6 +755,29 @@ function AddLessonModal({
           <span>hours</span>
         </div>
       </div>
+      <div className="field colour-field">
+        <label id="lesson-colour-label">3. Lesson colour</label>
+        <div className="colour-swatches" role="radiogroup" aria-labelledby="lesson-colour-label">
+          {lessonColors.map((c) => {
+            const isSelected = color === c.value;
+            return (
+              <button
+                key={c.value}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                aria-label={c.name}
+                title={c.name}
+                className={`colour-swatch${isSelected ? " selected" : ""}`}
+                style={{ "--swatch": c.value } as React.CSSProperties}
+                onClick={() => setColor(c.value)}
+              >
+                {isSelected && <Icon name="check" size={16} />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <div className="modal-actions">
         <button className="button secondary" onClick={close}>
           Cancel
@@ -752,7 +785,7 @@ function AddLessonModal({
         <button
           className="button primary"
           disabled={!selected || !Number(hours)}
-          onClick={() => selected && create(selected, Number(hours))}
+          onClick={() => selected && create(selected, Number(hours), color)}
         >
           Create lesson
         </button>
@@ -783,13 +816,20 @@ function SubjectPage({
         ? l.title.toLowerCase().includes(query)
         : String(l.topic).includes(query)),
   );
-  const create = (topic: number, hours: number) => {
+  const create = (topic: number, hours: number, color: string) => {
     const syl = demoData.syllabus[subjectId].find((s) => s.topic === topic)!;
     setLessons((old: any) => ({
       ...old,
       [subjectId]: [
         ...old[subjectId],
-        { id: `${subjectId}-${Date.now()}`, title: syl.name, topic, status: "Draft", hours },
+        {
+          id: `${subjectId}-${Date.now()}`,
+          title: syl.name,
+          topic,
+          status: "Draft",
+          hours,
+          color,
+        },
       ],
     }));
     setAdding(false);

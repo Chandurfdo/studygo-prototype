@@ -633,16 +633,6 @@ p {
     linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, transparent) 1px, transparent 1px);
   background-size: 20px 20px;
 }
-.lesson-symbol {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  top: 47%;
-  transform: translate(-50%, -50%);
-  font-size: 34px;
-  font-weight: 800;
-  color: var(--accent);
-}
 .hours {
   position: absolute;
   z-index: 2;
@@ -844,6 +834,43 @@ p {
 .hours-field span {
   color: var(--muted);
   font-size: 12px;
+}
+.colour-field {
+  margin-top: 20px;
+}
+.colour-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.colour-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: var(--swatch);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--swatch) 40%, transparent) inset;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.colour-swatch:hover {
+  transform: scale(1.08);
+}
+.colour-swatch.selected {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 5px var(--swatch);
+}
+.colour-swatch svg {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+}
+.colour-swatch:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 5px;
 }
 .modal-actions {
   margin-top: 27px;

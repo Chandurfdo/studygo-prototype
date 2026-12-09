@@ -1,5 +1,18 @@
 export type Status = 'Draft' | 'Published' | 'Edited – unpublished changes'
 
+export const lessonColors = [
+  { name: 'Blue', value: '#4f7cf0' },
+  { name: 'Green', value: '#34a874' },
+  { name: 'Teal', value: '#22a2a8' },
+  { name: 'Purple', value: '#8b63e0' },
+  { name: 'Pink', value: '#e0609e' },
+  { name: 'Orange', value: '#ef8838' },
+  { name: 'Amber', value: '#d99a1e' },
+  { name: 'Red', value: '#e05656' },
+  { name: 'Indigo', value: '#5b5fd6' },
+  { name: 'Slate', value: '#64748b' },
+]
+
 export const demoData = {
   subjects: [
     { id: 'maths', name: 'Maths', fullName: 'Mathematics', color: '#4466e8', tint: '#eef1ff', students: 32, icon: '∑' },
@@ -35,11 +48,11 @@ export const demoData = {
   } as Record<string, { topic: number; name: string }[]>,
   lessons: {
     maths: [
-      { id: 'powers', title: 'Powers', topic: 1, status: 'Published' as Status, hours: 6 },
+      { id: 'powers', title: 'Powers', topic: 1, status: 'Published' as Status, hours: 6, color: '#34a874' },
     ],
     science: [
-      { id: 'microorganisms', title: 'Importance of Microorganisms', topic: 1, status: 'Published' as Status, hours: 6 },
-      { id: 'properties-matter', title: 'Properties of Matter', topic: 4, status: 'Draft' as Status, hours: 5 },
+      { id: 'microorganisms', title: 'Importance of Microorganisms', topic: 1, status: 'Published' as Status, hours: 6, color: '#22a2a8' },
+      { id: 'properties-matter', title: 'Properties of Matter', topic: 4, status: 'Draft' as Status, hours: 5, color: '#ef8838' },
     ],
     technology: [
       { id: 'design', title: 'Design Process', topic: 1, status: 'Published' as Status, hours: 5 },
