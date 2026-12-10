@@ -501,14 +501,36 @@ p {
 }
 .lesson-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px;
   margin: 0 0 22px;
 }
+/* Subject title + lesson count, on the same row as the toolbar */
+.subject-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-right: 14px;
+  flex: none;
+}
+.subject-heading h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+.subject-heading span {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
 .lesson-filter {
-  flex: 1;
+  flex: 1 1 420px;
   max-width: 520px;
-  grid-template-columns: 1fr 170px;
+  /* The search box shrinks to fit but never below 220px; the row wraps instead. */
+  grid-template-columns: minmax(220px, 1fr) 170px;
 }
 .add-lesson-button {
   height: 41px;
@@ -3608,9 +3630,6 @@ button.term-chip:hover {
     flex-direction: column;
     overflow: hidden;
     padding-bottom: 0;
-  }
-  .subject-content > .section-title {
-    flex: none;
   }
   .subject-content > .lesson-tools {
     flex: none;
