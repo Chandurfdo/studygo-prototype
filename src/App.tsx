@@ -1395,14 +1395,24 @@ function TextBookPanel({
   active,
   choose,
   onUpload,
+  hideHeading = false,
+  expandedOpen,
+  setExpandedOpen,
 }: {
   pdfs: RefPdf[];
   active: RefPdf | null;
   choose: (p: RefPdf) => void;
   onUpload: () => void;
+  /** Hide the "Reference" header row when the host shows its own (e.g. a tab bar). The expanded view keeps it. */
+  hideHeading?: boolean;
+  /** Optional controlled expanded state, so the host can put the expand button elsewhere. */
+  expandedOpen?: boolean;
+  setExpandedOpen?: (open: boolean) => void;
 }) {
+  const [ownExpanded, setOwnExpanded] = useState(false),
+    expanded = expandedOpen ?? ownExpanded,
+    setExpanded = setExpandedOpen ?? setOwnExpanded;
   const [tab, setTab] = useState<"book" | "pdf">("book"),
-    [expanded, setExpanded] = useState(false),
     [picker, setPicker] = useState(false),
     pickerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1425,23 +1435,29 @@ function TextBookPanel({
   return (
     <>
       {expanded && <div className="ref-backdrop" onMouseDown={() => setExpanded(false)} />}
-      <section className={`side-panel textbook ${expanded ? "ref-expanded" : ""}`}>
-        <div className="panel-heading ref-heading">
-          <div>
-            <span className="tiny-icon">
-              <Icon name="book" size={16} />
-            </span>
-            <h3>Reference</h3>
+      <section
+        className={`side-panel textbook ${expanded ? "ref-expanded" : ""} ${
+          hideHeading && !expanded ? "no-heading" : ""
+        }`}
+      >
+        {(!hideHeading || expanded) && (
+          <div className="panel-heading ref-heading">
+            <div>
+              <span className="tiny-icon">
+                <Icon name="book" size={16} />
+              </span>
+              <h3>Reference</h3>
+            </div>
+            <button
+              className="ref-expand"
+              title={expanded ? "Collapse" : "Expand"}
+              aria-label={expanded ? "Collapse reference" : "Expand reference"}
+              onClick={() => setExpanded(!expanded)}
+            >
+              <Icon name={expanded ? "close" : "expand"} />
+            </button>
           </div>
-          <button
-            className="ref-expand"
-            title={expanded ? "Collapse" : "Expand"}
-            aria-label={expanded ? "Collapse reference" : "Expand reference"}
-            onClick={() => setExpanded(!expanded)}
-          >
-            <Icon name={expanded ? "close" : "expand"} />
-          </button>
-        </div>
+        )}
         <div className="ref-bar">
           <div className="ref-tabs" role="tablist">
             <button
@@ -2339,6 +2355,7 @@ function EditorPage({
     [expanded, setExpanded] = useState(false),
     [sideTab, setSideTab] = useState<"ai" | "ref">("ai"),
     [templatesOpen, setTemplatesOpen] = useState(false),
+    [refExpanded, setRefExpanded] = useState(false),
     [assistantWidth, setAssistantWidth] = useState(() => {
       const saved = Number(window.localStorage.getItem("study-go-assistant-width"));
       return saved >= 320 && saved <= 720 ? saved : 520;
@@ -2611,6 +2628,17 @@ function EditorPage({
                     <Icon name="book" size={14} /> Reference
                   </button>
                 </div>
+                {sideTab === "ref" && (
+                  <div className="panel-tools">
+                    <button
+                      onClick={() => setRefExpanded(true)}
+                      title="Expand"
+                      aria-label="Expand reference"
+                    >
+                      <Icon name="expand" />
+                    </button>
+                  </div>
+                )}
                 {sideTab === "ai" && (
                   <div className="panel-tools">
                     <button
@@ -2668,6 +2696,9 @@ function EditorPage({
                   active={pdf.url ? pdf : null}
                   choose={setPdf}
                   onUpload={() => fileRef.current?.click()}
+                  hideHeading
+                  expandedOpen={refExpanded}
+                  setExpandedOpen={setRefExpanded}
                 />
               </div>
             </div>

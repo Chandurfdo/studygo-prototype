@@ -3331,6 +3331,11 @@ td:first-child {
 .ref-expanded iframe {
   height: calc(100% - 108px);
 }
+/* Reference inside the editor's tab panel: no header row, only the 44px ref bar above the page. */
+.textbook.no-heading iframe,
+.textbook.no-heading .book-page {
+  height: calc(100% - 44px);
+}
 /* Save/Publish bar aligned to the editor column */
 .editor-main {
   min-width: 0;
