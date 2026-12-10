@@ -157,7 +157,38 @@ button.avatar {
   padding: 42px 48px 72px;
 }
 .dashboard {
-  padding-top: 50px;
+  padding-top: 24px;
+}
+/* Dashboard greeting + "Your subjects · Grade 8 · Change" */
+.dashboard-greeting {
+  margin-bottom: 24px;
+}
+.dashboard-greeting h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  line-height: 1.25;
+  margin: 0 0 6px;
+}
+.dashboard-greeting p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.change-grade {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  border-radius: 6px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+.change-grade:hover {
+  background: #eef1ff;
 }
 .welcome-block,
 .section-title {
@@ -190,23 +221,6 @@ p {
 .section-title > div > p:last-child {
   color: var(--muted);
   margin: 0;
-}
-.term-chip {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 12px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  box-shadow: 0 6px 18px #21305b08;
-}
-.term-chip span {
-  font-size: 10px;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  font-weight: 700;
 }
 .subject-grid {
   display: grid;
@@ -2557,25 +2571,6 @@ td:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 200px;
-}
-button.term-chip {
-  text-align: left;
-  align-items: flex-start;
-  transition: 0.15s;
-}
-button.term-chip:hover {
-  border-color: #bdc6fa;
-}
-.term-chip strong {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-.term-chip em {
-  font-style: normal;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--primary);
 }
 @media (max-width: 900px) {
   .auth {

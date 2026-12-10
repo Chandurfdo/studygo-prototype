@@ -360,15 +360,17 @@ function SubjectArt({ index, color }: { index: number; color: string }) {
 function Dashboard({
   openSubject,
   grade,
-  role,
+  name,
   changeGrade,
 }: {
   openSubject: (id: string) => void;
   grade: number;
-  role: Role;
+  name: string;
   changeGrade: () => void;
 }) {
   const open = ["maths", "science"];
+  const hour = new Date().getHours(),
+    greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   return (
     <>
       <div className="crumbrow">
@@ -380,19 +382,16 @@ function Dashboard({
         </div>
       </div>
       <main className="page dashboard">
-        <div className="welcome-block">
-          <div>
-            <p className="eyebrow">{role.toUpperCase()} PORTAL</p>
-            <h1 className="border-[rgba(0,_0,_0,_0)] border-none shadow-none">Subjects</h1>
-            <p>Manage lessons, create content and follow your students’ progress.</p>
-          </div>
-          <button className="term-chip" onClick={changeGrade}>
-            <span>Academic year</span>
-            <strong>
-              Grade {grade}
-              <em>Change</em>
-            </strong>
-          </button>
+        <div className="dashboard-greeting">
+          <h1>
+            {greeting}, {name}
+          </h1>
+          <p>
+            Your subjects · Grade {grade}
+            <button className="change-grade" onClick={changeGrade}>
+              Change
+            </button>
+          </p>
         </div>
         <div className="subject-grid">
           {demoData.subjects.map((s, i) => (
@@ -3564,7 +3563,7 @@ export default function App() {
           <Dashboard
             openSubject={openSubject}
             grade={grade}
-            role={teacher.role}
+            name={teacher.name}
             changeGrade={() => setScreen("grades")}
           />
         )}
