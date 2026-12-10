@@ -1623,6 +1623,16 @@ p {
   align-items: center;
   gap: 10px;
 }
+.quiz-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.quiz-note {
+  font-size: 11px;
+  color: #9a5b0f;
+}
 .sticky-actions > div:first-child > span:last-child {
   font-size: 10px;
   color: #8d95a5;
@@ -2403,6 +2413,15 @@ td:first-child {
   height: 48px;
   font-size: 14px;
   margin-top: 8px;
+}
+.auth-demo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.auth-demo .button {
+  height: 38px;
 }
 .auth-switch {
   text-align: center;

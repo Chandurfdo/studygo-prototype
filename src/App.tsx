@@ -3,6 +3,8 @@ import { demoData, lessonColors, Status } from "./data";
 import mathsPattern from "./assets/maths-pattern.png";
 import sciencePattern from "./assets/science-pattern.png";
 import authPhoto from "./assets/auth-classroom.jpg";
+import StudentApp from "./student/StudentApp";
+import { buildStudentCatalog } from "./student/catalog";
 
 type Screen =
   | "auth"
@@ -22,8 +24,28 @@ type Lesson = {
   color?: string;
 };
 type Question = (typeof demoData.questions)[number];
+// `questions` is the teacher's working copy; `published` is the copy students see
+// (null until the quiz is first published), like the published version of a subpart.
+type Quiz = { status: Status; questions: Question[]; published: Question[] | null };
+const emptyQuiz = (): Quiz => ({ status: "Draft", questions: [], published: null });
+// Draft = never published; Published = working copy matches what students see;
+// otherwise the teacher has unpublished changes.
+const quizStatus = (q: Quiz): Status =>
+  !q.published
+    ? "Draft"
+    : JSON.stringify(q.questions) === JSON.stringify(q.published)
+      ? "Published"
+      : "Edited – unpublished changes";
 type Role = "Teacher" | "Student";
 type User = { name: string; email: string; phone: string; role: Role };
+// Images are stored as data URLs (not blob: URLs) so they survive a refresh and reach students.
+const readAsDataURL = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 // Selected grade, read by every breadcrumb so the path always starts with "Grade X".
 const GradeContext = createContext(8);
 const initials = (name: string) =>
@@ -181,7 +203,19 @@ function StatusBadge({ status }: { status: Status | string }) {
   );
 }
 
-function NavBar({ user, goHome, logout }: { user: User; goHome: () => void; logout: () => void }) {
+function NavBar({
+  user,
+  goHome,
+  logout,
+  switchToStudent,
+  resetData,
+}: {
+  user: User;
+  goHome: () => void;
+  logout: () => void;
+  switchToStudent: () => void;
+  resetData: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <header className="navbar">
@@ -211,6 +245,22 @@ function NavBar({ user, goHome, logout }: { user: User; goHome: () => void; logo
               }}
             >
               My grades
+            </button>
+            <button
+              onClick={() => {
+                setOpen(false);
+                switchToStudent();
+              }}
+            >
+              Switch to Student view
+            </button>
+            <button
+              onClick={() => {
+                setOpen(false);
+                resetData();
+              }}
+            >
+              Reset demo data
             </button>
             <button
               onClick={() => {
@@ -485,23 +535,21 @@ function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
               ? "Enter your details to continue to your portal."
               : "Join your school’s learning space in a minute."}
           </p>
-          {mode === "signup" && (
-            <div className="role-switch" role="radiogroup" aria-label="I am a">
-              {(["Teacher", "Student"] as Role[]).map((r) => (
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={role === r}
-                  key={r}
-                  className={role === r ? "active" : ""}
-                  onClick={() => setRole(r)}
-                >
-                  <Icon name={r === "Teacher" ? "book" : "users"} size={16} />
-                  {r}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="role-switch" role="radiogroup" aria-label="I am a">
+            {(["Teacher", "Student"] as Role[]).map((r) => (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={role === r}
+                key={r}
+                className={role === r ? "active" : ""}
+                onClick={() => setRole(r)}
+              >
+                <Icon name={r === "Teacher" ? "book" : "users"} size={16} />
+                {r}
+              </button>
+            ))}
+          </div>
           {mode === "login" ? (
             <>
               {field(
@@ -538,6 +586,26 @@ function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
           <button className="button primary auth-submit" type="submit">
             {mode === "login" ? "Log in" : `Create ${role.toLowerCase()} account`}
           </button>
+          {mode === "login" && (
+            <div className="auth-demo">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() =>
+                  onAuth({ name: "Ms. Perera", email: "", phone: "", role: "Teacher" })
+                }
+              >
+                Try as Teacher
+              </button>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => onAuth({ name: "Ravindu", email: "", phone: "", role: "Student" })}
+              >
+                Try as Student
+              </button>
+            </div>
+          )}
           <p className="auth-switch">
             {mode === "login" ? (
               <>
@@ -1462,20 +1530,23 @@ function AIAssistant({
     return () => window.removeEventListener("pointerdown", close);
   }, [attachMenu]);
   // PDFs uploaded in chat are also added to the Reference panel (when one is available), so they're marked as reference items.
-  const addFiles = (files: FileList | null, kind: Attachment["kind"]) => {
-    if (files?.length) {
-      const shared = kind === "pdf" && !!onPdfsUploaded,
-        items: Attachment[] = [...files].map((f) => ({
-          id: `${Date.now()}-${f.name}`,
-          kind,
-          name: f.name,
-          url: URL.createObjectURL(f),
-          fromReference: shared,
-        }));
-      setAttachments((a) => [...a, ...items]);
-      if (shared) onPdfsUploaded(items.map(({ name, url }) => ({ name, url })));
-    }
+  const addFiles = async (files: FileList | null, kind: Attachment["kind"]) => {
     setAttachMenu(false);
+    if (!files?.length) return;
+    const shared = kind === "pdf" && !!onPdfsUploaded;
+    // Images may be inserted into the lesson, so they are read as data URLs that survive a refresh.
+    // PDFs are only previewed in this session, so a blob URL is fine.
+    const items: Attachment[] = await Promise.all(
+      [...files].map(async (f) => ({
+        id: `${Date.now()}-${f.name}`,
+        kind,
+        name: f.name,
+        url: kind === "image" ? await readAsDataURL(f) : URL.createObjectURL(f),
+        fromReference: shared,
+      })),
+    );
+    setAttachments((a) => [...a, ...items]);
+    if (shared) onPdfsUploaded(items.map(({ name, url }) => ({ name, url })));
   };
   const toggleRef = (p: RefPdf) =>
     setAttachments((a) =>
@@ -2401,8 +2472,11 @@ function EditorPage({
                 hidden
                 onChange={(e) => {
                   const f = e.target.files?.[0];
+                  e.target.value = "";
                   if (f)
-                    insert(`<img src="${URL.createObjectURL(f)}" alt="Uploaded lesson content" />`);
+                    readAsDataURL(f).then((url) =>
+                      insert(`<img src="${url}" alt="Uploaded lesson content" />`),
+                    );
                 }}
               />
               <div
@@ -2799,12 +2873,31 @@ function QuestionCard({ question, number, update, remove, duplicate }: any) {
   );
 }
 
-function QuizBuilder({ subject, lesson, goBack, goDashboard, toast }: any) {
-  const [questions, setQuestions] = useState<Question[]>(demoData.questions),
-    [expanded, setExpanded] = useState(false),
+function QuizBuilder({
+  subject,
+  lesson,
+  quiz,
+  setQuiz,
+  goBack,
+  goDashboard,
+  toast,
+}: {
+  subject: (typeof demoData.subjects)[number];
+  lesson: Lesson;
+  quiz: Quiz;
+  setQuiz: (update: (q: Quiz) => Quiz) => void;
+  goBack: () => void;
+  goDashboard: () => void;
+  toast: (message: string) => void;
+}) {
+  // The quiz lives in App (quizzesByLesson) so students see what the teacher publishes.
+  const { questions, status } = quiz;
+  const setQuestions = (update: (list: Question[]) => Question[]) =>
+    setQuiz((q) => withStatus({ ...q, questions: update(q.questions) }));
+  const withStatus = (q: Quiz): Quiz => ({ ...q, status: quizStatus(q) });
+  const [expanded, setExpanded] = useState(false),
     [selectedTemplate, setSelectedTemplate] = useState(""),
-    [publish, setPublish] = useState(false),
-    [status, setStatus] = useState<Status>("Draft");
+    [publish, setPublish] = useState(false);
   const addQuestion = (text: string, level: number) =>
     setQuestions((q) => [
       ...q,
@@ -2842,7 +2935,12 @@ function QuizBuilder({ subject, lesson, goBack, goDashboard, toast }: any) {
             <h1>{lesson.title} Quiz</h1>
             <p>{questions.length} questions across 6 Bloom levels</p>
           </div>
-          <StatusBadge status={status} />
+          <div className="quiz-status">
+            <StatusBadge status={status} />
+            {quiz.published && status !== "Published" && (
+              <small className="quiz-note">Students see the last published version</small>
+            )}
+          </div>
         </div>
         <div className="quiz-columns">
           <section>
@@ -2924,7 +3022,8 @@ function QuizBuilder({ subject, lesson, goBack, goDashboard, toast }: any) {
             <button
               className="button secondary"
               onClick={() => {
-                setStatus("Draft");
+                // Only the working copy is saved; students keep the published copy.
+                setQuiz(withStatus);
                 toast("Quiz draft saved");
               }}
             >
@@ -2982,7 +3081,7 @@ function QuizBuilder({ subject, lesson, goBack, goDashboard, toast }: any) {
           confirmLabel="Publish"
           close={() => setPublish(false)}
           confirm={() => {
-            setStatus("Published");
+            setQuiz((q) => ({ ...q, published: q.questions, status: "Published" }));
             setPublish(false);
             toast("Published to students");
           }}
@@ -3166,23 +3265,132 @@ const starterSubparts = (l: Lesson) =>
     versions: [{ number: 1, status: "Draft" as Status, date: "Today", content }],
   }));
 
+// Everything teachers create is saved here, so it is still there after a refresh
+// and when a student logs in on the same device.
+const STORAGE_KEY = "studygo-data-v1";
+type SavedData = {
+  lessons: Record<string, Lesson[]>;
+  subpartsByLesson: Record<string, any[]>;
+  quizzesByLesson: Record<string, Quiz>;
+};
+const isRecord = (x: unknown): x is Record<string, any> =>
+  !!x && typeof x === "object" && !Array.isArray(x);
+// Returns null (use demo data) if nothing is saved or the saved data looks wrong.
+function loadSavedData(): SavedData | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!isRecord(d) || !isRecord(d.lessons) || !isRecord(d.subpartsByLesson)) return null;
+    if (!isRecord(d.quizzesByLesson)) return null;
+    if (!demoData.subjects.every((s) => Array.isArray(d.lessons[s.id]))) return null;
+    const lessonsOk = Object.values(d.lessons).every(
+      (list) =>
+        Array.isArray(list) &&
+        list.every(
+          (l: any) => isRecord(l) && typeof l.id === "string" && typeof l.title === "string",
+        ),
+    );
+    const subpartsOk = Object.values(d.subpartsByLesson).every(
+      (list) =>
+        Array.isArray(list) &&
+        list.every(
+          (sp: any) =>
+            isRecord(sp) &&
+            typeof sp.id === "string" &&
+            Array.isArray(sp.versions) &&
+            sp.versions.length > 0,
+        ),
+    );
+    const quizzesOk = Object.values(d.quizzesByLesson).every(
+      (q) => isRecord(q) && typeof q.status === "string" && Array.isArray(q.questions),
+    );
+    if (!(lessonsOk && subpartsOk && quizzesOk)) return null;
+    // Data saved before quizzes had a published copy: a Published quiz's questions are its published copy.
+    for (const q of Object.values(d.quizzesByLesson) as any[]) {
+      if (!Array.isArray(q.published)) q.published = q.status === "Published" ? q.questions : null;
+    }
+    return d as SavedData;
+  } catch {
+    return null;
+  }
+}
+const DEMO_TEACHER = "Ms. Perera",
+  DEMO_STUDENT = "Ravindu";
+
 export default function App() {
+  const [saved] = useState(loadSavedData);
   const [screen, setScreen] = useState<Screen>("auth"),
     [user, setUser] = useState<User | null>(null),
+    // Which portal is showing. Starts as the user's role; teachers can switch views for demos.
+    [view, setView] = useState<Role>("Teacher"),
     [grade, setGrade] = useState(8),
     [subjectId, setSubjectId] = useState("maths"),
     [lesson, setLesson] = useState<Lesson | null>(null),
     [subpartId, setSubpartId] = useState("intro"),
-    [lessons, setLessons] = useState<any>(demoData.lessons),
-    [subpartsByLesson, setSubpartsByLesson] = useState<Record<string, any[]>>({
-      powers: demoData.subparts,
-    }),
+    [lessons, setLessons] = useState<any>(() => saved?.lessons ?? demoData.lessons),
+    [subpartsByLesson, setSubpartsByLesson] = useState<Record<string, any[]>>(
+      () => saved?.subpartsByLesson ?? { powers: demoData.subparts },
+    ),
+    [quizzesByLesson, setQuizzesByLesson] = useState<Record<string, Quiz>>(
+      () =>
+        saved?.quizzesByLesson ?? {
+          powers: {
+            status: "Published",
+            questions: demoData.questions,
+            published: demoData.questions,
+          },
+        },
+    ),
     [toastMessage, setToastMessage] = useState("");
   const subject = demoData.subjects.find((s) => s.id === subjectId)!;
   const toast = (message: string) => {
     setToastMessage(message);
     window.setTimeout(() => setToastMessage(""), 2800);
   };
+  const saveFailed = useRef(false);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ lessons, subpartsByLesson, quizzesByLesson }),
+      );
+      saveFailed.current = false;
+    } catch {
+      // Usually storage is full (large images). Warn once until a save succeeds again.
+      if (!saveFailed.current) toast("Couldn't save on this device – storage may be full");
+      saveFailed.current = true;
+    }
+  }, [lessons, subpartsByLesson, quizzesByLesson]);
+  const resetData = () => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    window.location.reload();
+  };
+  const catalog = useMemo(
+    () =>
+      buildStudentCatalog({
+        subjects: demoData.subjects,
+        lessons,
+        subpartsByLesson,
+        // Students only ever get the published copy of each quiz.
+        quizzes: Object.fromEntries(
+          Object.entries(quizzesByLesson).map(([id, q]) => [
+            id,
+            { status: q.published ? "Published" : "Draft", questions: q.published ?? [] },
+          ]),
+        ),
+        openSubjects: ["maths", "science"],
+      }),
+    [lessons, subpartsByLesson, quizzesByLesson],
+  );
+  const quiz = lesson ? (quizzesByLesson[lesson.id] ?? emptyQuiz()) : emptyQuiz();
+  const setQuiz = (update: (q: Quiz) => Quiz) =>
+    lesson &&
+    setQuizzesByLesson((all) => ({ ...all, [lesson.id]: update(all[lesson.id] ?? emptyQuiz()) }));
   const dashboard = () => setScreen("dashboard"),
     goSubject = () => setScreen("subject");
   const openSubject = (id: string) => {
@@ -3205,15 +3413,34 @@ export default function App() {
   const patterns: Record<string, string> = { maths: mathsPattern, science: sciencePattern };
   const pattern = patterns[subjectId];
   const themed = !["auth", "grades", "dashboard"].includes(screen) && !!pattern;
+  const logout = () => {
+    setUser(null);
+    setScreen("auth");
+  };
   if (!user || screen === "auth")
     return (
       <AuthScreen
         onAuth={(u) => {
           setUser(u);
+          setView(u.role);
           setScreen("grades");
         }}
       />
     );
+  // Student portal: full screen with its own header, outside the teacher layout.
+  if (view === "Student")
+    return (
+      <StudentApp
+        userName={user.role === "Student" ? user.name : DEMO_STUDENT}
+        grade={grade}
+        catalog={catalog}
+        onLogout={logout}
+        onSwitchToTeacher={() => setView("Teacher")}
+      />
+    );
+  // When a student switches to the teacher view, show a demo teacher name.
+  const teacher: User =
+    user.role === "Teacher" ? user : { ...user, name: DEMO_TEACHER, role: "Teacher" };
   return (
     <GradeContext.Provider value={grade}>
       <div
@@ -3223,16 +3450,15 @@ export default function App() {
         }
       >
         <NavBar
-          user={user}
+          user={teacher}
           goHome={() => setScreen("grades")}
-          logout={() => {
-            setUser(null);
-            setScreen("auth");
-          }}
+          logout={logout}
+          switchToStudent={() => setView("Student")}
+          resetData={resetData}
         />
         {screen === "grades" && (
           <GradesScreen
-            user={user}
+            user={teacher}
             openGrade={(g) => {
               setGrade(g);
               setScreen("dashboard");
@@ -3243,7 +3469,7 @@ export default function App() {
           <Dashboard
             openSubject={openSubject}
             grade={grade}
-            role={user.role}
+            role={teacher.role}
             changeGrade={() => setScreen("grades")}
           />
         )}
@@ -3292,6 +3518,8 @@ export default function App() {
           <QuizBuilder
             subject={subject}
             lesson={lesson}
+            quiz={quiz}
+            setQuiz={setQuiz}
             goBack={() => setScreen("subparts")}
             goDashboard={dashboard}
             toast={toast}

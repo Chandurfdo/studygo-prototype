@@ -1,0 +1,412 @@
+import { FormEvent, useEffect, useState } from 'react'
+import { StudentLesson, StudentSubject, stripHtml } from './catalog'
+import './student.css'
+
+type Screen = 'dashboard' | 'subject' | 'lesson' | 'content' | 'quiz'
+type SavedAnswer = { selected: number; correct: boolean }
+type ProgressState = {
+  answers: Record<string, Record<number, SavedAnswer>>
+  hints: Record<string, number[]>
+}
+
+const emptyProgress: ProgressState = { answers: {}, hints: {} }
+const letter = (i: number) => String.fromCharCode(65 + i)
+
+function greeting() {
+  const hour = new Date().getHours()
+  return hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening'
+}
+
+function Icon({ name, size = 22 }: { name: string; size?: number }) {
+  const paths: Record<string, React.ReactNode> = {
+    logo: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" /></>,
+    maths: <><path d="M5 7h6M8 4v6M14 6h5M14 16h5M5 14l6 6M11 14l-6 6" /></>,
+    science: <><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /><path d="M8 15h8" /></>,
+    technology: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></>,
+    it: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8M12 17v4M7 9l2 2-2 2M12 13h4" /></>,
+    search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></>,
+    lock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></>,
+    arrow: <path d="m9 18 6-6-6-6" />,
+    back: <path d="m15 18-6-6 6-6" />,
+    book: <><path d="M4 19a2 2 0 0 1 2-2h14V4H6a2 2 0 0 0-2 2z" /><path d="M4 6v13M8 8h8M8 12h6" /></>,
+    quiz: <><path d="M9 11a3 3 0 1 1 4 2.8V16M12 20h.01" /><circle cx="12" cy="12" r="10" /></>,
+    send: <><path d="m22 2-7 20-4-9-9-4z" /><path d="M22 2 11 13" /></>,
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name] ?? paths.book}
+    </svg>
+  )
+}
+
+function ProgressBar({ value, color = '#5f67df', compact = false }: { value: number; color?: string; compact?: boolean }) {
+  return (
+    <div className={`sg-progress-track ${compact ? 'sg-compact' : ''}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+      <span style={{ width: `${value}%`, background: color }} />
+    </div>
+  )
+}
+
+function Chatbot({ name, lesson, questionHint, isQuiz }: { name: string; lesson: StudentLesson; questionHint?: string; isQuiz: boolean }) {
+  const hello = `Hi ${name}! Ask me about ${lesson.title}, or type 'hint' or 'summary'.`
+  const [input, setInput] = useState('')
+  const [messages, setMessages] = useState<{ from: 'bot' | 'student'; text: string }[]>([{ from: 'bot', text: hello }])
+  useEffect(() => setMessages([{ from: 'bot', text: hello }]), [lesson.id, name])
+  const send = (event?: FormEvent) => {
+    event?.preventDefault()
+    const text = input.trim()
+    if (!text) return
+    const lower = text.toLowerCase()
+    let reply = "Good question! Try re-reading the lesson section on that topic, or type 'hint' for help."
+    if (lower.includes('answer')) reply = "I can't give you the answer, but try the hint! 😊"
+    else if (lower.includes('hint') && isQuiz) reply = questionHint || 'Try looking closely at the question.'
+    else if (lower.includes('summary') && lesson.sections[0])
+      reply = `${lesson.sections[0].title}: ${stripHtml(lesson.sections[0].html).slice(0, 280)}`
+    setMessages((current) => [...current, { from: 'student', text }, { from: 'bot', text: reply }])
+    setInput('')
+  }
+  return (
+    <aside className="sg-chat">
+      <div className="sg-chat-head"><span className="sg-bot-dot" /> <div><strong>Study Buddy</strong><small>Online · here to help</small></div></div>
+      <div className="sg-chat-messages" aria-live="polite">
+        {messages.map((message, index) => <div key={index} className={`sg-message ${message.from}`}>{message.text}</div>)}
+      </div>
+      <form className="sg-chat-input" onSubmit={send}>
+        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask a question..." aria-label="Chat message" />
+        <button aria-label="Send message"><Icon name="send" size={17} /></button>
+      </form>
+    </aside>
+  )
+}
+
+export default function StudentApp({
+  userName,
+  grade,
+  catalog,
+  onLogout,
+  onSwitchToTeacher,
+}: {
+  userName: string
+  grade: number
+  catalog: StudentSubject[]
+  onLogout: () => void
+  onSwitchToTeacher?: () => void
+}) {
+  const [screen, setScreen] = useState<Screen>('dashboard')
+  const [subjectId, setSubjectId] = useState(catalog[0]?.id ?? '')
+  const [lessonId, setLessonId] = useState('')
+  const [questionIndex, setQuestionIndex] = useState(0)
+  const storageKey = `studygo-student-progress-${userName.toLowerCase()}`
+  const [progress, setProgress] = useState<ProgressState>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey)
+      return saved ? JSON.parse(saved) : emptyProgress
+    } catch {
+      return emptyProgress
+    }
+  })
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [toast, setToast] = useState('')
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState('name')
+
+  useEffect(() => {
+    try { localStorage.setItem(storageKey, JSON.stringify(progress)) } catch { /* storage unavailable */ }
+  }, [progress, storageKey])
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(''), 2800)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const subject = catalog.find((s) => s.id === subjectId) ?? catalog[0]
+  const lessons = subject?.lessons ?? []
+  const lessonIndex = Math.max(0, lessons.findIndex((l) => l.id === lessonId))
+  const lesson = lessons[lessonIndex]
+  const answers = (lesson && progress.answers[lesson.id]) || {}
+
+  const lessonProgress = (l: StudentLesson) => {
+    if (!l.questions.length) return 0
+    const count = Object.keys(progress.answers[l.id] || {}).length
+    return Math.round((count / l.questions.length) * 100)
+  }
+  const subjectProgress = (s: StudentSubject) => {
+    const withQuiz = s.lessons.filter((l) => l.questions.length)
+    return withQuiz.length ? Math.round(withQuiz.reduce((sum, l) => sum + lessonProgress(l), 0) / withQuiz.length) : 0
+  }
+  // A lesson unlocks when the previous lesson's quiz is 50% done (or it has no quiz yet).
+  const isUnlocked = (index: number) => {
+    if (index === 0) return true
+    const prev = lessons[index - 1]
+    return !prev.questions.length || lessonProgress(prev) >= 50
+  }
+
+  const goSubject = (id: string) => { setSubjectId(id); setSearch(''); setSort('lesson'); setScreen('subject') }
+  const openLesson = (index: number) => {
+    if (!isUnlocked(index)) { setToast(`Complete 50% of Lesson ${index}'s quiz to unlock`); return }
+    setLessonId(lessons[index].id); setScreen('lesson')
+  }
+  const answerQuestion = (selected: number) => {
+    if (!lesson) return
+    const number = questionIndex + 1
+    if (answers[number]) return
+    const updated = { ...answers, [number]: { selected, correct: selected === lesson.questions[questionIndex].correct } }
+    setProgress((current) => ({ ...current, answers: { ...current.answers, [lesson.id]: updated } }))
+    const halfway = Math.ceil(lesson.questions.length / 2)
+    if (Object.keys(updated).length === halfway && lessonIndex < lessons.length - 1) setToast(`Lesson ${lessonIndex + 2} unlocked!`)
+  }
+  const showHint = () => {
+    if (!lesson) return
+    const shown = progress.hints[lesson.id] || []
+    if (shown.includes(questionIndex + 1)) return
+    setProgress((current) => ({ ...current, hints: { ...current.hints, [lesson.id]: [...shown, questionIndex + 1] } }))
+  }
+  const goBack = () => {
+    if (screen === 'subject') setScreen('dashboard')
+    else if (screen === 'lesson') setScreen('subject')
+    else if (screen === 'content' || screen === 'quiz') setScreen('lesson')
+  }
+
+  const header = (
+    <header className="sg-topbar">
+      <button className="sg-brand" onClick={() => setScreen('dashboard')}><span><Icon name="logo" /></span><strong>Study Go</strong></button>
+      <div className="sg-profile-wrap">
+        <button className="sg-avatar" aria-label="Profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)}>{userName.slice(0, 1).toUpperCase()}</button>
+        {profileOpen && (
+          <div className="sg-profile-menu">
+            <button onClick={() => { setScreen('dashboard'); setProfileOpen(false) }}>My subjects</button>
+            {onSwitchToTeacher && <button onClick={() => { setProfileOpen(false); onSwitchToTeacher() }}>Switch to Teacher view</button>}
+            <button onClick={onLogout}>Log out</button>
+          </div>
+        )}
+      </div>
+    </header>
+  )
+
+  const crumbs = (
+    <>
+      <button className="sg-back-link" onClick={goBack}><Icon name="back" size={17} /> Back</button>
+      <div className="sg-breadcrumbs">
+        <button onClick={() => setScreen('dashboard')}>My subjects</button><span>/</span>
+        {screen !== 'subject' && <><button onClick={() => setScreen('subject')}>{subject?.name}</button><span>/</span></>}
+        <span>{screen === 'subject' ? subject?.name : `Lesson ${lessonIndex + 1}`}</span>
+      </div>
+    </>
+  )
+
+  const lessonHeading = lesson && (
+    <div className="sg-heading-row">
+      <div><h1>{subject.name}</h1><p className="sg-lesson-subtitle">Lesson {lessonIndex + 1} – {lesson.title}</p></div>
+      <span className="sg-grade-badge">Grade {grade}</span>
+    </div>
+  )
+
+  let body: React.ReactNode
+  if (screen === 'dashboard' || !subject) {
+    let listed = catalog.filter((item) => item.shortName.toLowerCase().includes(search.toLowerCase()))
+    listed = [...listed].sort((a, b) => sort === 'high' ? subjectProgress(b) - subjectProgress(a) : sort === 'low' ? subjectProgress(a) - subjectProgress(b) : a.shortName.localeCompare(b.shortName))
+    body = (
+      <>
+        <div className="sg-heading-row"><div><p>Hello {userName},</p><h1>{greeting()}</h1></div><span className="sg-grade-badge">Grade {grade}</span></div>
+        <section className="sg-section-top">
+          <h2>My Subjects</h2>
+          <div className="sg-filters">
+            <label className="sg-search-box"><Icon name="search" size={18} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search subjects" aria-label="Search subjects" /></label>
+            <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort subjects"><option value="name">Name (A–Z)</option><option value="high">Progress (high → low)</option><option value="low">Progress (low → high)</option></select>
+          </div>
+        </section>
+        {listed.length ? (
+          <div className="sg-subject-grid">
+            {listed.map((item) => {
+              const value = subjectProgress(item)
+              return (
+                <button key={item.id} className="sg-subject-card" onClick={() => goSubject(item.id)} style={{ '--accent': item.color, '--soft': item.softColor } as React.CSSProperties}>
+                  <div className="sg-subject-icon"><Icon name={item.id} size={42} /></div>
+                  <div className="sg-subject-title"><h3>{item.shortName}</h3><span><Icon name="arrow" size={18} /></span></div>
+                  <div className="sg-card-progress"><div><span>{item.lessons.length} lesson{item.lessons.length === 1 ? '' : 's'}</span><strong>{value}% complete</strong></div><ProgressBar value={value} color={item.color} compact /></div>
+                </button>
+              )
+            })}
+          </div>
+        ) : <div className="sg-empty-state">No subjects found</div>}
+      </>
+    )
+  } else if (screen === 'subject') {
+    const listed = lessons.map((value, index) => ({ value, index })).filter(({ value }) => value.title.toLowerCase().includes(search.toLowerCase()))
+    listed.sort((a, b) => sort === 'name' ? a.value.title.localeCompare(b.value.title) : sort === 'progress' ? lessonProgress(b.value) - lessonProgress(a.value) : a.index - b.index)
+    body = (
+      <>
+        {crumbs}
+        <div className="sg-heading-row sg-subject-heading" style={{ '--accent': subject.color } as React.CSSProperties}>
+          <div><span className="sg-subject-kicker">Grade {grade} course</span><h1>{subject.name}</h1><p>Choose a lesson and keep your momentum going.</p></div>
+          <span className="sg-grade-badge">Grade {grade}</span>
+        </div>
+        <section className="sg-section-top">
+          <h2>Course lessons</h2>
+          <div className="sg-filters">
+            <label className="sg-search-box"><Icon name="search" size={18} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search lessons" aria-label="Search lessons" /></label>
+            <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort lessons"><option value="lesson">Lesson number</option><option value="name">Name (A–Z)</option><option value="progress">Progress</option></select>
+          </div>
+        </section>
+        {!lessons.length ? (
+          <div className="sg-empty-state">Your teacher hasn't published any {subject.shortName} lessons yet. Check back soon!</div>
+        ) : (
+          <div className="sg-lesson-grid">
+            {listed.map(({ value, index }) => {
+              const unlocked = isUnlocked(index)
+              const pct = lessonProgress(value)
+              return (
+                <article className={`sg-lesson-card ${!unlocked ? 'sg-locked' : ''}`} key={value.id} onClick={() => !unlocked && openLesson(index)}>
+                  <div className="sg-lesson-thumb" style={{ background: `color-mix(in srgb, ${value.color} 12%, white)`, color: value.color }}>
+                    <span className="sg-thumb-number">{String(index + 1).padStart(2, '0')}</span>
+                    <Icon name={subject.id} size={48} />
+                    {!unlocked && <span className="sg-lock-cover"><Icon name="lock" size={26} /></span>}
+                  </div>
+                  <div className="sg-lesson-body">
+                    <span>Lesson {index + 1}</span>
+                    <h3>{value.title}</h3>
+                    <button disabled={!unlocked} onClick={(e) => { e.stopPropagation(); openLesson(index) }}>Go to lesson <Icon name="arrow" size={17} /></button>
+                    <div className="sg-lesson-progress-label"><span>Progress</span><strong>{value.questions.length ? `${pct}%` : 'No quiz yet'}</strong></div>
+                    <ProgressBar value={pct} color={value.color} compact />
+                    {!unlocked && <small>Complete 50% of Lesson {index}'s quiz to unlock</small>}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </>
+    )
+  } else if (screen === 'lesson' && lesson) {
+    const pct = lessonProgress(lesson)
+    const hasQuiz = lesson.questions.length > 0
+    body = (
+      <>
+        {crumbs}
+        {lessonHeading}
+        <div className="sg-choice-stack">
+          <button onClick={() => setScreen('content')} className="sg-choice-card">
+            <span className="sg-choice-icon" style={{ background: subject.softColor, color: subject.color }}><Icon name="book" size={32} /></span>
+            <span><small>Read and explore</small><strong>Go to Lesson</strong><em>{lesson.sections.length} part{lesson.sections.length === 1 ? '' : 's'} from your teacher</em></span>
+            <Icon name="arrow" />
+          </button>
+          <button disabled={!hasQuiz} onClick={() => { setQuestionIndex(0); setScreen('quiz') }} className="sg-choice-card">
+            <span className="sg-choice-icon" style={{ background: '#fff1da', color: '#df8523' }}><Icon name="quiz" size={32} /></span>
+            <span className="choice-copy">
+              <small>Check your understanding</small><strong>Go to Quiz</strong>
+              <em>{hasQuiz ? `${lesson.questions.length} questions · your progress saves automatically` : 'Your teacher hasn’t published the quiz yet'}</em>
+              {hasQuiz && <div className="sg-inline-progress"><ProgressBar value={pct} color={subject.color} compact /><b>{pct}% completed</b></div>}
+            </span>
+            <Icon name="arrow" />
+          </button>
+        </div>
+      </>
+    )
+  } else if (screen === 'content' && lesson) {
+    const pct = lessonProgress(lesson)
+    body = (
+      <>
+        {crumbs}
+        {lessonHeading}
+        <div className="sg-learn-layout">
+          <section>
+            <article className="sg-content-card">
+              {lesson.sections.map((item, index) => (
+                <div className="sg-content-section" key={index}>
+                  <span className="sg-section-number">{String(index + 1).padStart(2, '0')}</span>
+                  <div><h2>{item.title}</h2><div className="sg-teacher-html" dangerouslySetInnerHTML={{ __html: item.html }} /></div>
+                </div>
+              ))}
+            </article>
+            {lesson.questions.length > 0 && (
+              <button className="sg-quiz-cta" onClick={() => { setQuestionIndex(0); setScreen('quiz') }}>
+                <span><Icon name="quiz" /> Go to Quiz</span>
+                <span className="sg-cta-progress"><ProgressBar value={pct} color="#fff" compact /><b>{pct}% completed</b></span>
+                <Icon name="arrow" />
+              </button>
+            )}
+          </section>
+          <Chatbot name={userName} lesson={lesson} isQuiz={false} />
+        </div>
+      </>
+    )
+  } else if (screen === 'quiz' && lesson && lesson.questions.length) {
+    const total = lesson.questions.length
+    const q = lesson.questions[Math.min(questionIndex, total - 1)]
+    const result = answers[questionIndex + 1]
+    const answeredCount = Object.keys(answers).length
+    const quizPct = Math.round((answeredCount / total) * 100)
+    const score = Object.values(answers).filter((item) => item.correct).length
+    const hintOpen = (progress.hints[lesson.id] || []).includes(questionIndex + 1)
+    body = (
+      <>
+        {crumbs}
+        {lessonHeading}
+        <div className="sg-quiz-status"><div><span>{quizPct}% completed</span><ProgressBar value={quizPct} color={subject.color} /></div><strong>Score: {score} / {total}</strong></div>
+        {answeredCount === total && (
+          <div className="sg-results-card">
+            <div><span>Lesson complete</span><h2>You scored {score} / {total}</h2><p>Great work — your progress has been saved.</p></div>
+            <div>
+              <button className="sg-outline-btn" onClick={() => setProgress((c) => ({ ...c, answers: { ...c.answers, [lesson.id]: {} }, hints: { ...c.hints, [lesson.id]: [] } }))}>Retake quiz</button>
+              <button className="sg-primary-btn" onClick={() => setScreen('subject')}>Back to subject</button>
+            </div>
+          </div>
+        )}
+        <div className="sg-quiz-layout">
+          <section>
+            <div className="sg-navigator" aria-label="Questions">
+              {lesson.questions.map((_, index) => {
+                const item = answers[index + 1]
+                return (
+                  <button key={index} aria-label={`Question ${index + 1}${item ? (item.correct ? ', correct' : ', incorrect') : ''}`} onClick={() => setQuestionIndex(index)} className={`${questionIndex === index ? 'sg-current' : ''} sg-group-${Math.floor(index / 3) % 6}`}>
+                    {index + 1}{item && <i className={item.correct ? 'sg-correct' : 'sg-wrong'}>{item.correct ? '✓' : '×'}</i>}
+                  </button>
+                )
+              })}
+            </div>
+            <article className="sg-question-card">
+              <div className="sg-question-top">
+                <div><span>Question {questionIndex + 1} of {total}</span><h2>{questionIndex + 1}. {q.text}</h2></div>
+                <div>
+                  <button aria-label="Previous question" disabled={questionIndex === 0} onClick={() => setQuestionIndex(questionIndex - 1)}><Icon name="back" /></button>
+                  <button aria-label="Next question" disabled={questionIndex === total - 1} onClick={() => setQuestionIndex(questionIndex + 1)}><Icon name="arrow" /></button>
+                </div>
+              </div>
+              <div className="sg-question-content">
+                <div className="sg-options">
+                  {q.options.map((text, i) => {
+                    const isCorrect = q.correct === i
+                    const selected = result?.selected === i
+                    const state = result ? (isCorrect ? 'sg-option-correct' : selected ? 'sg-option-wrong' : '') : ''
+                    return (
+                      <button className={state} disabled={!!result} key={i} onClick={() => answerQuestion(i)}>
+                        <b>{letter(i)}</b><span>{text}</span>
+                        {result && isCorrect && <i>✓</i>}{result && selected && !isCorrect && <i>×</i>}
+                      </button>
+                    )
+                  })}
+                </div>
+                <aside className="sg-hint-side">
+                  <button className="sg-hint-btn" onClick={showHint}>I need a hint</button>
+                  {hintOpen && <div className="sg-hint-box"><strong>Hint</strong><p>{q.hint}</p></div>}
+                  {result && <div className={`sg-feedback ${result.correct ? 'sg-good' : 'sg-bad'}`}><strong>{result.correct ? '✓ Correct' : '✗ Incorrect'}</strong><p>{q.explanation}</p></div>}
+                </aside>
+              </div>
+            </article>
+          </section>
+          <Chatbot name={userName} lesson={lesson} questionHint={q.hint} isQuiz />
+        </div>
+      </>
+    )
+  } else {
+    body = <div className="sg-empty-state">Nothing to show here yet.</div>
+  }
+
+  return (
+    <div className="student-app">
+      {header}
+      <main className="sg-app-shell">{body}</main>
+      {toast && <div className="sg-student-toast" role="status">{toast}</div>}
+    </div>
+  )
+}
