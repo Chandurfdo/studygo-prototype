@@ -3,6 +3,21 @@ import { StudentLesson, StudentSubject, stripHtml } from './catalog'
 import './student.css'
 
 type Screen = 'dashboard' | 'subject' | 'content' | 'quiz'
+
+// Quiz text is plain text that may use <sup>…</sup> / <sub>…</sub> for powers.
+// Only those two tags become elements; everything else stays plain text (never parsed as HTML).
+export function MathText({ text }: { text: string }) {
+  const parts: React.ReactNode[] = []
+  const tag = /<(sup|sub)>(.*?)<\/\1>/g
+  let last = 0
+  for (let m = tag.exec(text); m; m = tag.exec(text)) {
+    if (m.index > last) parts.push(text.slice(last, m.index))
+    parts.push(m[1] === 'sup' ? <sup key={m.index}>{m[2]}</sup> : <sub key={m.index}>{m[2]}</sub>)
+    last = tag.lastIndex
+  }
+  parts.push(text.slice(last))
+  return <>{parts}</>
+}
 type SavedAnswer = { selected: number; correct: boolean }
 type ProgressState = {
   answers: Record<string, Record<number, SavedAnswer>>
@@ -118,7 +133,7 @@ export default function StudentApp({
   const [subjectId, setSubjectId] = useState(catalog[0]?.id ?? '')
   const [lessonId, setLessonId] = useState('')
   const [questionIndex, setQuestionIndex] = useState(0)
-  const storageKey = `studygo-student-progress-${userName.toLowerCase()}`
+  const storageKey = `studygo-student-progress-v2-${userName.toLowerCase()}`
   const [progress, setProgress] = useState<ProgressState>(() => {
     try {
       const saved = localStorage.getItem(storageKey)
@@ -454,7 +469,7 @@ export default function StudentApp({
             </div>
             <article className="sg-question-card">
               <div className="sg-question-top">
-                <div><span>Question {questionIndex + 1} of {total}</span><h2>{questionIndex + 1}. {q.text}</h2></div>
+                <div><span>Question {questionIndex + 1} of {total}</span><h2>{questionIndex + 1}. <MathText text={q.text} /></h2></div>
                 <div>
                   <button aria-label="Previous question" disabled={questionIndex === 0} onClick={() => setQuestionIndex(questionIndex - 1)}><Icon name="back" /></button>
                   <button aria-label="Next question" disabled={questionIndex === total - 1} onClick={() => setQuestionIndex(questionIndex + 1)}><Icon name="arrow" /></button>
@@ -468,7 +483,7 @@ export default function StudentApp({
                     const state = result ? (isCorrect ? 'sg-option-correct' : selected ? 'sg-option-wrong' : '') : ''
                     return (
                       <button className={state} disabled={!!result} key={i} onClick={() => answerQuestion(i)}>
-                        <b>{letter(i)}</b><span>{text}</span>
+                        <b>{letter(i)}</b><span><MathText text={text} /></span>
                         {result && isCorrect && <i>✓</i>}{result && selected && !isCorrect && <i>×</i>}
                       </button>
                     )
@@ -476,13 +491,13 @@ export default function StudentApp({
                 </div>
                 <aside className="sg-hint-side">
                   <button className="sg-hint-btn" onClick={showHint}>I need a hint</button>
-                  {hintOpen && <div className="sg-hint-box"><strong>Hint</strong><p>{q.hint}</p></div>}
-                  {result && <div className={`sg-feedback ${result.correct ? 'sg-good' : 'sg-bad'}`}><strong>{result.correct ? '✓ Correct' : '✗ Incorrect'}</strong><p>{q.explanation}</p></div>}
+                  {hintOpen && <div className="sg-hint-box"><strong>Hint</strong><p><MathText text={q.hint} /></p></div>}
+                  {result && <div className={`sg-feedback ${result.correct ? 'sg-good' : 'sg-bad'}`}><strong>{result.correct ? '✓ Correct' : '✗ Incorrect'}</strong><p><MathText text={q.explanation} /></p></div>}
                 </aside>
               </div>
             </article>
           </section>
-          <Chatbot name={userName} lesson={lesson} questionHint={q.hint} isQuiz />
+          <Chatbot name={userName} lesson={lesson} questionHint={q.hint.replace(/<\/?(sup|sub)>/g, '')} isQuiz />
         </div>
       </>
     )

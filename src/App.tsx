@@ -12,7 +12,7 @@ import { demoData, lessonColors, Status } from "./data";
 import mathsPattern from "./assets/maths-pattern.png";
 import sciencePattern from "./assets/science-pattern.png";
 import authPhoto from "./assets/auth-classroom.jpg";
-import StudentApp from "./student/StudentApp";
+import StudentApp, { MathText } from "./student/StudentApp";
 import { buildStudentCatalog } from "./student/catalog";
 
 type Screen =
@@ -4224,12 +4224,16 @@ function QuestionCard({ question, number, update, remove, duplicate }: any) {
               )}
             </div>
           </div>
-          <h3>{question.text}</h3>
+          <h3>
+            <MathText text={question.text} />
+          </h3>
           <div className="options">
             {question.options.map((o: string, i: number) => (
               <div key={o} className={i === question.correct ? "correct" : ""}>
                 <span>{String.fromCharCode(65 + i)}</span>
-                <p>{o}</p>
+                <p>
+                  <MathText text={o} />
+                </p>
                 {i === question.correct && (
                   <b>
                     <Icon name="check" size={14} /> Correct
@@ -4263,12 +4267,14 @@ function QuestionCard({ question, number, update, remove, duplicate }: any) {
             </button>
           </div>
           <div className="student-preview">
-            <h3>{question.text}</h3>
+            <h3>
+              <MathText text={question.text} />
+            </h3>
             {question.options.map((o: string, i: number) => (
               <label key={o}>
                 <input type="radio" name="preview" />
                 <span>{String.fromCharCode(65 + i)}</span>
-                {o}
+                <MathText text={o} />
               </label>
             ))}
           </div>
@@ -4301,7 +4307,7 @@ function QuestionCard({ question, number, update, remove, duplicate }: any) {
               <div key={o}>
                 <div>
                   <span>
-                    {String.fromCharCode(65 + i)}. {o}
+                    {String.fromCharCode(65 + i)}. <MathText text={o} />
                   </span>
                   <strong>{question.counts[i]} students</strong>
                 </div>
@@ -4719,7 +4725,7 @@ const starterSubparts = (l: Lesson) =>
 
 // Everything teachers create is saved here, so it is still there after a refresh
 // and when a student logs in on the same device.
-const STORAGE_KEY = "studygo-data-v2";
+const STORAGE_KEY = "studygo-data-v3";
 type SavedData = {
   lessons: Record<string, Lesson[]>;
   subpartsByLesson: Record<string, any[]>;
