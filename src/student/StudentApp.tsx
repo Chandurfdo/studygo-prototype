@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { StudentLesson, StudentSubject, stripHtml } from './catalog'
 import './student.css'
 
@@ -7,6 +7,8 @@ type SavedAnswer = { selected: number; correct: boolean }
 type ProgressState = {
   answers: Record<string, Record<number, SavedAnswer>>
   hints: Record<string, number[]>
+  // Lesson parts (section indexes) each lesson's reader has shown. Optional: older saved progress has none.
+  viewed?: Record<string, number[]>
 }
 
 const emptyProgress: ProgressState = { answers: {}, hints: {} }
@@ -121,6 +123,8 @@ export default function StudentApp({
   const [toast, setToast] = useState('')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('name')
+  const [part, setPart] = useState(0)
+  const readerRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(progress)) } catch { /* storage unavailable */ }
@@ -173,6 +177,28 @@ export default function StudentApp({
     if (shown.includes(questionIndex + 1)) return
     setProgress((current) => ({ ...current, hints: { ...current.hints, [lesson.id]: [...shown, questionIndex + 1] } }))
   }
+  const viewedParts = (lesson && progress.viewed?.[lesson.id]) || []
+  // Open the reader at the first part the student hasn't viewed yet (or the first part if all are viewed).
+  const openContent = () => {
+    if (!lesson) return
+    const seen = progress.viewed?.[lesson.id] || []
+    const next = lesson.sections.findIndex((_, i) => !seen.includes(i))
+    setPart(next === -1 ? 0 : next)
+    setScreen('content')
+  }
+  const goPart = (index: number) => {
+    setPart(index)
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    readerRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }
+  // Mark the part on screen as viewed.
+  useEffect(() => {
+    if (screen !== 'content' || !lesson || part >= lesson.sections.length) return
+    setProgress((current) => {
+      const seen = current.viewed?.[lesson.id] || []
+      return seen.includes(part) ? current : { ...current, viewed: { ...current.viewed, [lesson.id]: [...seen, part] } }
+    })
+  }, [screen, lesson?.id, part])
   const goBack = () => {
     if (screen === 'subject') setScreen('dashboard')
     else if (screen === 'lesson') setScreen('subject')
@@ -233,7 +259,7 @@ export default function StudentApp({
               const value = subjectProgress(item)
               return (
                 <button key={item.id} className="sg-subject-card" onClick={() => goSubject(item.id)} style={{ '--accent': item.color, '--soft': item.softColor, '--fill': readableFill(item.color) } as React.CSSProperties}>
-                  <div className="sg-subject-icon"><Icon name={item.id} size={42} /></div>
+                  <div className="sg-subject-icon"><span className="sg-thumb-number" aria-hidden="true">{item.shortName.charAt(0)}</span></div>
                   <div className="sg-subject-title"><h3>{item.shortName}</h3><span><Icon name="arrow" size={18} /></span></div>
                   <div className="sg-card-progress"><div><span>{item.lessons.length} lesson{item.lessons.length === 1 ? '' : 's'}</span><strong>{value}% complete</strong></div><ProgressBar value={value} color={item.color} compact /></div>
                 </button>
@@ -269,9 +295,8 @@ export default function StudentApp({
               const pct = lessonProgress(value)
               return (
                 <article className={`sg-lesson-card ${!unlocked ? 'sg-locked' : ''}`} key={value.id} onClick={() => !unlocked && openLesson(index)}>
-                  <div className="sg-lesson-thumb" style={{ background: `color-mix(in srgb, ${value.color} 12%, white)`, color: value.color }}>
-                    <span className="sg-thumb-number">{String(index + 1).padStart(2, '0')}</span>
-                    <Icon name={subject.id} size={48} />
+                  <div className="sg-lesson-thumb" style={{ background: readableFill(value.color) }}>
+                    <span className="sg-thumb-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
                     {!unlocked && <span className="sg-lock-cover"><Icon name="lock" size={26} /></span>}
                   </div>
                   <div className="sg-lesson-body">
@@ -297,7 +322,7 @@ export default function StudentApp({
         {crumbs}
         {lessonHeading}
         <div className="sg-choice-stack">
-          <button onClick={() => setScreen('content')} className="sg-choice-card">
+          <button onClick={openContent} className="sg-choice-card">
             <span className="sg-choice-icon" style={{ background: subject.softColor, color: subject.color }}><Icon name="book" size={32} /></span>
             <span><small>Read and explore</small><strong>Go to Lesson</strong><em>{lesson.sections.length} part{lesson.sections.length === 1 ? '' : 's'} from your teacher</em></span>
             <Icon name="arrow" />
@@ -315,28 +340,60 @@ export default function StudentApp({
       </>
     )
   } else if (screen === 'content' && lesson) {
-    const pct = lessonProgress(lesson)
+    const total = lesson.sections.length
+    const current = Math.min(part, total - 1)
+    const section = lesson.sections[current]
+    const isLast = current === total - 1
+    const hasQuiz = lesson.questions.length > 0
+    const finish = () => {
+      if (hasQuiz) { setQuestionIndex(0); setScreen('quiz') }
+      else { setToast('Lesson complete – well done!'); setScreen('lesson') }
+    }
     body = (
       <>
         {crumbs}
         {lessonHeading}
         <div className="sg-learn-layout">
           <section>
-            <article className="sg-content-card">
-              {lesson.sections.map((item, index) => (
-                <div className="sg-content-section" key={index}>
-                  <span className="sg-section-number">{String(index + 1).padStart(2, '0')}</span>
-                  <div><h2>{item.title}</h2><div className="sg-teacher-html" dangerouslySetInnerHTML={{ __html: item.html }} /></div>
-                </div>
-              ))}
+            <article className="sg-content-card sg-reader" ref={readerRef} style={{ '--accent': subject.color, '--fill': readableFill(subject.color) } as React.CSSProperties}>
+              <div className="sg-steps-bar">
+                <ol className="sg-steps" aria-label="Lesson parts">
+                  {lesson.sections.map((item, index) => {
+                    const done = viewedParts.includes(index) && index !== current
+                    return (
+                      <li key={index} className={`${index === current ? 'sg-step-current' : ''} ${done ? 'sg-step-done' : ''}`}>
+                        <button
+                          aria-current={index === current ? 'step' : undefined}
+                          aria-label={`Part ${index + 1}: ${item.title}${done ? ' (viewed)' : ''}`}
+                          title={item.title}
+                          onClick={() => goPart(index)}
+                        >
+                          <span className="sg-step-dot" aria-hidden="true">{done ? '✓' : index + 1}</span>
+                          <span className="sg-step-title">{item.title}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ol>
+                <span className="sg-step-count">Part {current + 1} of {total}</span>
+              </div>
+              <div className="sg-reader-body">
+                <h2>{section.title}</h2>
+                <div className="sg-teacher-html" dangerouslySetInnerHTML={{ __html: section.html }} />
+              </div>
+              <div className="sg-reader-nav">
+                {current > 0 ? (
+                  <button className="sg-outline-btn" onClick={() => goPart(current - 1)}><Icon name="back" size={17} /> Previous</button>
+                ) : <span />}
+                {isLast ? (
+                  <button className="sg-primary-btn sg-reader-next" onClick={finish}>
+                    ✓ {hasQuiz ? <>Finish &amp; go to Quiz <Icon name="arrow" size={17} /></> : 'Finish lesson'}
+                  </button>
+                ) : (
+                  <button className="sg-primary-btn sg-reader-next" onClick={() => goPart(current + 1)}>Next part <Icon name="arrow" size={17} /></button>
+                )}
+              </div>
             </article>
-            {lesson.questions.length > 0 && (
-              <button className="sg-quiz-cta" onClick={() => { setQuestionIndex(0); setScreen('quiz') }}>
-                <span><Icon name="quiz" /> Go to Quiz</span>
-                <span className="sg-cta-progress"><ProgressBar value={pct} color="#fff" compact /><b>{pct}% completed</b></span>
-                <Icon name="arrow" />
-              </button>
-            )}
           </section>
           <Chatbot name={userName} lesson={lesson} isQuiz={false} />
         </div>
