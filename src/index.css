@@ -1097,7 +1097,7 @@ p {
 .history-menu {
   top: 40px;
   left: 0;
-  width: 290px;
+  width: 320px;
 }
 /* Lesson editor: editable title + version picker live in the breadcrumb bar */
 .crumb-title {
@@ -1170,6 +1170,52 @@ p {
   gap: 7px;
   color: #969dac;
   margin-top: 5px;
+}
+/* Teacher-friendly history rows: label + badge + time, with an inline Restore */
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+}
+.history-row:hover,
+.history-row.viewing {
+  background: #f3f5fb;
+}
+.history-menu .history-view {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.history-menu .history-view span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22a06b;
+  flex: none;
+}
+.history-menu .history-restore {
+  flex: none;
+  width: auto;
+  height: 28px;
+  margin-right: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.history-menu .history-restore:hover {
+  border-color: #bdc6fa;
 }
 .version-label {
   text-align: right;

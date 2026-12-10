@@ -46,6 +46,16 @@ const readAsDataURL = (file: File) =>
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+// Version timestamps: new versions store `savedAt` (ISO); older demo versions only have a `date` label.
+const versionWhen = (v: { date: string; savedAt?: string }) => {
+  if (!v.savedAt) return v.date;
+  const d = new Date(v.savedAt);
+  const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const time = d
+    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    .toLowerCase();
+  return `${day}, ${time}`;
+};
 // Selected grade, read by every breadcrumb so the path always starts with "Grade X".
 const GradeContext = createContext(8);
 const initials = (name: string) =>
@@ -1158,6 +1168,7 @@ function SubpartsPage({
           number: 1,
           status: "Draft" as Status,
           date: "Today",
+          savedAt: new Date().toISOString(),
           content: "<h1>Untitled</h1><p>Start writing your lesson content here…</p>",
         },
       ],
@@ -2303,6 +2314,8 @@ function EditorPage({
     });
   // The "Subpart N – " prefix stays in the saved title but isn't shown in the editable field.
   const titlePrefix = title.match(/^Subpart \d+ – /)?.[0] ?? "";
+  // The newest published version is the one students see.
+  const livePublished = subpart.versions.findIndex((v: any) => v.status === "Published");
   const viewed = subpart.versions.find((v: any) => v.number === viewVersion),
     readOnly = viewVersion !== latest.number;
   useEffect(() => {
@@ -2326,6 +2339,7 @@ function EditorPage({
       number: subpart.versions[0].number + 1,
       status,
       date: "Today",
+      savedAt: new Date().toISOString(),
       content: html,
     };
     setSubparts((all: any[]) =>
@@ -2352,8 +2366,7 @@ function EditorPage({
       setDirty(true);
     }, 0);
   };
-  const restore = () => {
-    const v = viewed;
+  const restore = (v: any = viewed) => {
     setContent(v.content);
     setViewVersion(latest.number);
     setTimeout(() => {
@@ -2363,7 +2376,7 @@ function EditorPage({
       }
       setDirty(true);
     }, 0);
-    toast(`Version #${v.number} restored for editing`);
+    toast("Older version restored for editing");
   };
   return (
     <>
@@ -2381,27 +2394,52 @@ function EditorPage({
               aria-expanded={history}
               onClick={() => setHistory(!history)}
             >
-              Version {viewVersion} <Icon name="chevron" size={15} />
+              <Icon name="clock" size={14} /> History
             </button>
             {history && (
               <div className="dropdown history-menu">
-                <strong>Version history</strong>
-                {subpart.versions.map((v: any, i: number) => (
-                  <button
-                    key={v.number}
-                    onClick={() => {
-                      setViewVersion(v.number);
-                      setHistory(false);
-                    }}
-                  >
-                    <span>
-                      Version #{v.number} {i === 0 && "(latest)"}
-                    </span>
-                    <small>
-                      <StatusBadge status={v.status} /> {v.date}
-                    </small>
-                  </button>
-                ))}
+                <strong>History</strong>
+                {subpart.versions.map((v: any, i: number) => {
+                  const live = i === livePublished,
+                    label = live
+                      ? "Students see this"
+                      : i === 0 && v.status !== "Published"
+                        ? "Current draft"
+                        : v.status;
+                  return (
+                    <div
+                      key={v.number}
+                      className={`history-row ${v.number === viewVersion ? "viewing" : ""}`}
+                    >
+                      <button
+                        className="history-view"
+                        onClick={() => {
+                          setViewVersion(v.number);
+                          setHistory(false);
+                        }}
+                      >
+                        <span>
+                          {live && <i className="live-dot" aria-hidden="true" />}
+                          {label}
+                        </span>
+                        <small>
+                          <StatusBadge status={v.status} /> {versionWhen(v)}
+                        </small>
+                      </button>
+                      {i > 0 && (
+                        <button
+                          className="history-restore"
+                          onClick={() => {
+                            restore(v);
+                            setHistory(false);
+                          }}
+                        >
+                          Restore
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2432,11 +2470,15 @@ function EditorPage({
         {readOnly && (
           <div className="version-banner">
             <div>
-              <strong>You are viewing Version #{viewVersion}</strong>
-              <span>This is a read-only snapshot from {viewed.date}.</span>
+              <strong>
+                You are viewing{" "}
+                {viewed.status === "Published" ? "an older published version" : "an older draft"}{" "}
+                from {versionWhen(viewed)}
+              </strong>
+              <span>This is a read-only snapshot.</span>
             </div>
             <div>
-              <button onClick={restore}>Restore this version</button>
+              <button onClick={() => restore()}>Restore this version</button>
               <button onClick={() => setViewVersion(latest.number)}>Back to latest</button>
             </div>
           </div>
@@ -3262,7 +3304,15 @@ const starterSubparts = (l: Lesson) =>
     id: `${l.id}-${id}`,
     title: `Subpart ${i + 1} – ${title}`,
     status: "Draft" as Status,
-    versions: [{ number: 1, status: "Draft" as Status, date: "Today", content }],
+    versions: [
+      {
+        number: 1,
+        status: "Draft" as Status,
+        date: "Today",
+        savedAt: new Date().toISOString(),
+        content,
+      },
+    ],
   }));
 
 // Everything teachers create is saved here, so it is still there after a refresh
