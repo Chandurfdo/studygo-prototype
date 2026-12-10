@@ -698,10 +698,9 @@ function StudentsPanel({ count }: { count: number }) {
         <div className="panel-icon">
           <Icon name="users" />
         </div>
-        <div>
-          <h3>Students Following</h3>
-          <strong className="student-count">{count} students</strong>
-        </div>
+        <h3 className="students-following">
+          <strong>{count}</strong> {count === 1 ? "student" : "students"} following
+        </h3>
       </div>
       <div className="student-list">
         {demoData.students.map((s, i) => (

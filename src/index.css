@@ -390,10 +390,6 @@ p {
   font-size: 15px;
   margin: 0 0 5px;
 }
-.student-count {
-  color: var(--primary);
-  font-size: 12px;
-}
 .student-list {
   margin-top: 22px;
   max-height: 510px;
@@ -3578,8 +3574,15 @@ button.term-chip:hover {
   margin-bottom: 0;
   flex: none;
 }
-.students-head h3 {
-  margin: 0 0 3px;
+.students-head h3.students-following {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.students-following strong {
+  font-weight: 800;
+  color: var(--ink);
 }
 /* Desktop: the subject page fills the screen under the navbar + breadcrumbs (60 + 51px).
    The page doesn't scroll; the student list and the lessons area scroll on their own. */
