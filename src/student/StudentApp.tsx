@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react'
 import { StudentLesson, StudentSubject, stripHtml } from './catalog'
 import './student.css'
 
-type Screen = 'dashboard' | 'subject' | 'lesson' | 'content' | 'quiz'
+type Screen = 'dashboard' | 'subject' | 'content' | 'quiz'
 type SavedAnswer = { selected: number; correct: boolean }
 type ProgressState = {
   answers: Record<string, Record<number, SavedAnswer>>
@@ -160,7 +160,7 @@ export default function StudentApp({
   const goSubject = (id: string) => { setSubjectId(id); setSearch(''); setSort('lesson'); setScreen('subject') }
   const openLesson = (index: number) => {
     if (!isUnlocked(index)) { setToast(`Complete 50% of Lesson ${index}'s quiz to unlock`); return }
-    setLessonId(lessons[index].id); setScreen('lesson')
+    setLessonId(lessons[index].id); openContent(lessons[index])
   }
   const answerQuestion = (selected: number) => {
     if (!lesson) return
@@ -179,10 +179,10 @@ export default function StudentApp({
   }
   const completedParts = (lesson && progress.completed?.[lesson.id]) || []
   // Open the reader at the first part the student hasn't completed yet (or the first part if all are done).
-  const openContent = () => {
-    if (!lesson) return
-    const done = progress.completed?.[lesson.id] || []
-    const next = lesson.sections.findIndex((_, i) => !done.includes(i))
+  const openContent = (target: StudentLesson | undefined = lesson) => {
+    if (!target) return
+    const done = progress.completed?.[target.id] || []
+    const next = target.sections.findIndex((_, i) => !done.includes(i))
     setPart(next === -1 ? 0 : next)
     setScreen('content')
   }
@@ -201,8 +201,7 @@ export default function StudentApp({
   }
   const goBack = () => {
     if (screen === 'subject') setScreen('dashboard')
-    else if (screen === 'lesson') setScreen('subject')
-    else if (screen === 'content' || screen === 'quiz') setScreen('lesson')
+    else if (screen === 'content' || screen === 'quiz') setScreen('subject')
   }
 
   const header = (
@@ -227,15 +226,17 @@ export default function StudentApp({
       <div className="sg-breadcrumbs">
         <button onClick={() => setScreen('dashboard')}>My subjects</button><span>/</span>
         {screen !== 'subject' && <><button onClick={() => setScreen('subject')}>{subject?.name}</button><span>/</span></>}
-        <span>{screen === 'subject' ? subject?.name : `Lesson ${lessonIndex + 1}`}</span>
+        {screen === 'quiz'
+          ? <button onClick={() => openContent()}>Lesson {lessonIndex + 1}</button>
+          : <span>{screen === 'subject' ? subject?.name : `Lesson ${lessonIndex + 1}`}</span>}
       </div>
     </>
   )
 
-  const lessonHeading = lesson && (
+  const lessonHeading = (actions?: React.ReactNode) => lesson && (
     <div className="sg-lesson-header" style={{ '--accent': subject.color, '--fill': readableFill(subject.color) } as React.CSSProperties}>
       <div><p className="sg-lesson-kicker">Lesson {lessonIndex + 1} · {subject.name}</p><h1>{lesson.title}</h1></div>
-      <span className="sg-grade-badge">Grade {grade}</span>
+      <div className="sg-lesson-actions">{actions}<span className="sg-grade-badge">Grade {grade}</span></div>
     </div>
   )
 
@@ -314,31 +315,6 @@ export default function StudentApp({
         )}
       </>
     )
-  } else if (screen === 'lesson' && lesson) {
-    const pct = lessonProgress(lesson)
-    const hasQuiz = lesson.questions.length > 0
-    body = (
-      <>
-        {crumbs}
-        {lessonHeading}
-        <div className="sg-choice-stack">
-          <button onClick={openContent} className="sg-choice-card">
-            <span className="sg-choice-icon" style={{ background: subject.softColor, color: subject.color }}><Icon name="book" size={32} /></span>
-            <span><small>Read and explore</small><strong>Go to Lesson</strong><em>{lesson.sections.length} part{lesson.sections.length === 1 ? '' : 's'} from your teacher</em></span>
-            <Icon name="arrow" />
-          </button>
-          <button disabled={!hasQuiz} onClick={() => { setQuestionIndex(0); setScreen('quiz') }} className="sg-choice-card">
-            <span className="sg-choice-icon" style={{ background: '#fff1da', color: '#df8523' }}><Icon name="quiz" size={32} /></span>
-            <span className="choice-copy">
-              <small>Check your understanding</small><strong>Go to Quiz</strong>
-              <em>{hasQuiz ? `${lesson.questions.length} questions · your progress saves automatically` : 'Your teacher hasn’t published the quiz yet'}</em>
-              {hasQuiz && <div className="sg-inline-progress"><ProgressBar value={pct} color={subject.color} compact /><b>{pct}% completed</b></div>}
-            </span>
-            <Icon name="arrow" />
-          </button>
-        </div>
-      </>
-    )
   } else if (screen === 'content' && lesson) {
     const total = lesson.sections.length
     const current = Math.min(part, total - 1)
@@ -348,12 +324,18 @@ export default function StudentApp({
     const finish = () => {
       completePart(current)
       if (hasQuiz) { setQuestionIndex(0); setScreen('quiz') }
-      else { setToast('Lesson complete – well done!'); setScreen('lesson') }
+      else { setToast('Lesson complete – well done!'); setScreen('subject') }
     }
     body = (
       <>
         {crumbs}
-        {lessonHeading}
+        {lessonHeading(hasQuiz ? (
+          <button className="sg-outline-btn" onClick={() => { setQuestionIndex(0); setScreen('quiz') }}>
+            <Icon name="quiz" size={17} /> Quiz · {lessonProgress(lesson)}% done <Icon name="arrow" size={16} />
+          </button>
+        ) : (
+          <span className="sg-quiz-soon" aria-disabled="true"><Icon name="quiz" size={17} /> Quiz coming soon</span>
+        ))}
         <div className="sg-learn-layout">
           <section>
             <article className="sg-content-card sg-reader" ref={readerRef} style={{ '--accent': subject.color, '--fill': readableFill(subject.color) } as React.CSSProperties}>
@@ -416,7 +398,9 @@ export default function StudentApp({
     body = (
       <>
         {crumbs}
-        {lessonHeading}
+        {lessonHeading(
+          <button className="sg-outline-btn" onClick={() => openContent()}><Icon name="back" size={16} /> Back to lesson</button>
+        )}
         <div className="sg-quiz-status"><div><span>{quizPct}% completed</span><ProgressBar value={quizPct} color={subject.color} /></div><strong>Score: {score} / {total}</strong></div>
         {answeredCount === total && (
           <div className="sg-results-card">
