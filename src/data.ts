@@ -29,6 +29,9 @@ const sp = (id: string, n: number, title: string, versions: DemoVersion[]) => ({
   versions,
 })
 
+// Demo timestamps relative to now, so the demo chats always look recent.
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3600000).toISOString()
+
 export const demoData = {
   subjects: [
     { id: 'maths', name: 'Maths', fullName: 'Mathematics', color: '#4466e8', tint: '#eef1ff', students: 32, icon: '∑' },
@@ -185,10 +188,27 @@ export const demoData = {
   } as Record<string, (typeof demoQuestions)[number][]>,
   bloomLevels: ['Remember', 'Understand', 'Apply', 'Analyse', 'Evaluate', 'Create'],
   contentTemplates: [
-    { name: 'Lesson introduction template', content: '<h2>Lesson introduction</h2><p>Today we will explore a new mathematical idea, connect it to what we already know, and practise it together.</p>' },
-    { name: 'Worked example template', content: '<h2>Worked example</h2><p><strong>Step 1:</strong> Identify the base and exponent.</p><p><strong>Step 2:</strong> Write the repeated multiplication.</p><p><strong>Step 3:</strong> Calculate the result.</p>' },
-    { name: 'Summary + key points template', content: '<h2>Summary & key points</h2><ul><li>A power has a base and an exponent.</li><li>The exponent tells us how many times to multiply the base.</li><li>Always check the order of operations.</li></ul>' },
+    { name: 'Lesson intro', content: '<h2>Lesson introduction</h2><p>Today we will explore a new mathematical idea, connect it to what we already know, and practise it together.</p>' },
+    { name: 'Worked example', content: '<h2>Worked example</h2><p><strong>Step 1:</strong> Identify the base and exponent.</p><p><strong>Step 2:</strong> Write the repeated multiplication.</p><p><strong>Step 3:</strong> Calculate the result.</p>' },
+    { name: 'Summary + key points', content: '<h2>Summary & key points</h2><ul><li>A power has a base and an exponent.</li><li>The exponent tells us how many times to multiply the base.</li><li>Always check the order of operations.</li></ul>' },
   ],
+  // Earlier AI Assistant chats for the Powers lesson, newest first.
+  lessonChats: {
+    powers: [
+      { id: 'chat-demo-1', title: 'Simplify the intro for weaker students', savedAt: hoursAgo(3), messages: [
+        { kind: 'user', text: 'Simplify the intro for weaker students' },
+        { kind: 'summary', text: 'A power is a short way to write repeated multiplication. In 2³, the 2 is multiplied by itself 3 times: 2 × 2 × 2 = 8.' },
+      ] },
+      { id: 'chat-demo-2', title: 'Give 3 practice questions on powers', savedAt: hoursAgo(27), messages: [
+        { kind: 'user', text: 'Give 3 practice questions on powers' },
+        { kind: 'summary', text: '1. Write 5 × 5 × 5 as a power. 2. Find the value of 3⁴. 3. Which is bigger, 2⁵ or 5²? Explain why.' },
+      ] },
+      { id: 'chat-demo-3', title: 'Explain base vs exponent with an example', savedAt: hoursAgo(74), messages: [
+        { kind: 'user', text: 'Explain base vs exponent with an example' },
+        { kind: 'summary', text: 'In 4³, the base is 4 (the number being multiplied) and the exponent is 3 (how many times it is used). So 4³ = 4 × 4 × 4 = 64.' },
+      ] },
+    ],
+  } as Record<string, { id: string; title: string; savedAt: string; messages: { kind: string; text: string }[] }[]>,
   quizTemplates: ['10-question mixed quiz', 'Bloom Levels 1–3 practice', 'End-of-lesson test'],
 }
 

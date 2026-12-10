@@ -1548,6 +1548,8 @@ type Attachment = {
   fromReference?: boolean;
 };
 type RefPdf = { name: string; url: string };
+// One AI Assistant conversation, saved per lesson.
+type AIChat = { id: string; title: string; savedAt: string; messages: any[] };
 function AIAssistant({
   mode = "content",
   expanded,
@@ -1557,19 +1559,71 @@ function AIAssistant({
   referencePdfs = [],
   onPdfsUploaded,
   hideHeading = false,
-  templatesOpen,
-  setTemplatesOpen,
+  chats,
+  setChats,
+  pastOpen = false,
+  setPastOpen,
 }: any) {
-  const [ownTemplates, setOwnTemplates] = useState(false),
-    templates = templatesOpen ?? ownTemplates,
-    setTemplates = setTemplatesOpen ?? setOwnTemplates;
+  // With `chats` (lesson editor) conversations are saved per lesson; otherwise the chat lives only here.
   const [input, setInput] = useState(""),
-    [messages, setMessages] = useState<any[]>([]),
+    [localMessages, setLocalMessages] = useState<any[]>([]),
+    [activeChatId, setActiveChatId] = useState<string | null>(null),
+    [copied, setCopied] = useState<number | null>(null),
     [attachMenu, setAttachMenu] = useState(false),
     [attachments, setAttachments] = useState<Attachment[]>([]);
   const imageRef = useRef<HTMLInputElement>(null),
     pdfRef = useRef<HTMLInputElement>(null),
     attachRef = useRef<HTMLDivElement>(null);
+  const savedChats: AIChat[] | null = chats ?? null,
+    activeChat = savedChats?.find((c) => c.id === activeChatId) ?? null,
+    messages: any[] = savedChats ? (activeChat?.messages ?? []) : localMessages;
+  // Adds messages to the open chat; the first message of a new chat creates (and names) it.
+  const addMessages = (added: any[], title: string) => {
+    if (!savedChats) return setLocalMessages((m) => [...m, ...added]);
+    const now = new Date().toISOString();
+    if (activeChat) {
+      setChats((all: AIChat[]) =>
+        all.map((c) =>
+          c.id === activeChat.id ? { ...c, savedAt: now, messages: [...c.messages, ...added] } : c,
+        ),
+      );
+    } else {
+      const chat: AIChat = {
+        id: `chat-${Date.now()}`,
+        title: title.trim() || "New chat",
+        savedAt: now,
+        messages: added,
+      };
+      setChats((all: AIChat[]) => [chat, ...all]);
+      setActiveChatId(chat.id);
+    }
+  };
+  const pastChats = [...(savedChats ?? [])].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  const openChat = (id: string | null) => {
+    setActiveChatId(id);
+    setPastOpen?.(false);
+  };
+  const showTemplate = (t: { name: string; content: string }) =>
+    addMessages([{ kind: "template", text: "", name: t.name, html: t.content }], t.name);
+  const copyTemplate = async (html: string, i: number) => {
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    const text = [...box.children].map((el) => (el as HTMLElement).textContent).join("\n");
+    try {
+      if (window.ClipboardItem && navigator.clipboard.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": new Blob([html], { type: "text/html" }),
+            "text/plain": new Blob([text], { type: "text/plain" }),
+          }),
+        ]);
+      } else await navigator.clipboard.writeText(text);
+      setCopied(i);
+      window.setTimeout(() => setCopied((c) => (c === i ? null : c)), 1500);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
   useEffect(() => {
     if (!attachMenu) return;
     const close = (e: PointerEvent) =>
@@ -1631,7 +1685,10 @@ function AIAssistant({
                 ? "Powers express repeated multiplication. The base is multiplied by itself, and the exponent tells us how many factors to use."
                 : "I can help you simplify this content, create a summary, or suggest a worked example.",
             };
-    setMessages((m) => [...m, { kind: "user", text: user, attachments: files }, reply]);
+    addMessages(
+      [{ kind: "user", text: user, attachments: files }, reply],
+      user || files[0]?.name || "",
+    );
     setInput("");
     setAttachments([]);
   };
@@ -1665,8 +1722,13 @@ function AIAssistant({
             </div>
           </div>
           <div className="panel-tools">
-            {mode === "content" && (
-              <button onClick={() => setTemplates(!templates)} title="Past templates">
+            {mode === "content" && savedChats && (
+              <button
+                onClick={() => setPastOpen?.(!pastOpen)}
+                title="Past chats"
+                aria-label="Past chats"
+                aria-pressed={pastOpen}
+              >
                 <Icon name="clock" />
               </button>
             )}
@@ -1676,23 +1738,41 @@ function AIAssistant({
           </div>
         </div>
       )}
-      {templates && (
-        <div className="templates-popover">
-          <strong>Past Templates</strong>
-          {demoData.contentTemplates.map((t) => (
+      {pastOpen && savedChats ? (
+        <div className="past-chats">
+          <div className="past-chats-head">
             <button
-              key={t.name}
-              onClick={() => {
-                insertContent(t.content);
-                setTemplates(false);
-              }}
+              className="past-chats-back"
+              onClick={() => setPastOpen?.(false)}
+              aria-label="Back to current chat"
+              title="Back to current chat"
             >
-              {t.name}
-              <span>→</span>
+              <Icon name="left" size={16} />
             </button>
-          ))}
+            <strong>Past chats</strong>
+          </div>
+          <div className="past-chats-list">
+            <button className="past-chats-new" onClick={() => openChat(null)}>
+              <Icon name="plus" size={14} /> New chat
+            </button>
+            {pastChats.length === 0 ? (
+              <p className="past-chats-empty">No past chats yet.</p>
+            ) : (
+              pastChats.map((c) => (
+                <button
+                  key={c.id}
+                  className={`past-chat ${c.id === activeChatId ? "current" : ""}`}
+                  onClick={() => openChat(c.id)}
+                >
+                  <span title={c.title}>{c.title}</span>
+                  <small>{versionWhen({ date: "", savedAt: c.savedAt })}</small>
+                </button>
+              ))
+            )}
+          </div>
         </div>
-      )}
+      ) : (
+        <>
       <div className="ai-messages">
         {messages.length === 0 ? (
           <div className="ai-empty">
@@ -1703,17 +1783,41 @@ function AIAssistant({
             <p>
               {mode === "quiz"
                 ? "Try “generate two questions”."
-                : "Ask for a summary, attach a file with +, or choose a past template."}
+                : "Ask for a summary, attach a file with +, or start from a template."}
             </p>
+            {mode === "content" && (
+              <div className="template-chips">
+                {demoData.contentTemplates.map((t) => (
+                  <button key={t.name} onClick={() => showTemplate(t)}>
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           messages.map((m, i) => (
             <div key={i} className={`message ${m.kind === "user" ? "user-message" : "ai-message"}`}>
               {m.attachments?.length > 0 && fileChips(m.attachments)}
               {m.text && <p>{m.text}</p>}
+              {m.kind === "template" && (
+                <>
+                  <small className="template-label">{m.name} template</small>
+                  {/* Built-in template HTML from data.ts, shown as it will appear in the lesson. */}
+                  <div className="template-body" dangerouslySetInnerHTML={{ __html: m.html }} />
+                  <div className="template-actions">
+                    {insertContent && (
+                      <button onClick={() => insertContent(m.html)}>Insert into lesson</button>
+                    )}
+                    <button onClick={() => copyTemplate(m.html, i)}>
+                      {copied === i ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </>
+              )}
               {m.kind === "summary" && insertContent && (
                 <button onClick={() => insertContent(`<h2>Summary</h2><p>${m.text}</p>`)}>
-                  Insert into editor
+                  Insert into lesson
                 </button>
               )}
               {m.kind === "images" && insertContent && (
@@ -1726,7 +1830,7 @@ function AIAssistant({
                     )
                   }
                 >
-                  Insert {m.images.length === 1 ? "image" : "images"} into editor
+                  Insert {m.images.length === 1 ? "image" : "images"} into lesson
                 </button>
               )}
               {m.kind === "questions" && (
@@ -1839,6 +1943,8 @@ function AIAssistant({
           </button>
         </div>
       </div>
+        </>
+      )}
     </section>
   );
 }
@@ -2294,6 +2400,8 @@ function EditorPage({
   goSubparts,
   goDashboard,
   toast,
+  chats,
+  setChats,
 }: any) {
   const subpart = subparts.find((s: any) => s.id === subpartId),
     latest = subpart.versions[0];
@@ -2320,7 +2428,7 @@ function EditorPage({
     }),
     [resizingPanel, setResizingPanel] = useState(false),
     [sideTab, setSideTab] = useState<"ai" | "ref">("ai"),
-    [templatesOpen, setTemplatesOpen] = useState(false);
+    [pastChatsOpen, setPastChatsOpen] = useState(false);
   const columnsRef = useRef<HTMLDivElement>(null),
     sidebarRef = useRef<HTMLElement>(null);
   // Side panel: at least 320px and at most 65% of the page; the editor keeps at least 560px.
@@ -2417,12 +2525,46 @@ function EditorPage({
     toast("Draft saved");
   };
   const attemptBack = () => (dirty ? setPendingLeave(true) : goSubparts());
+  // Last cursor position inside the editor, kept while the teacher works in the side panel.
+  const caretRef = useRef<Range | null>(null);
+  useEffect(() => {
+    const track = () => {
+      const sel = window.getSelection();
+      if (sel?.rangeCount && editorRef.current?.contains(sel.getRangeAt(0).endContainer))
+        caretRef.current = sel.getRangeAt(0).cloneRange();
+    };
+    document.addEventListener("selectionchange", track);
+    return () => document.removeEventListener("selectionchange", track);
+  }, []);
+  // Inserts after the whole block (paragraph, heading, list…) holding the cursor, so nothing is split.
+  // With no cursor in the editor, the content goes at the end of the lesson.
   const insert = (html: string) => {
     setViewVersion(latest.number);
     setTimeout(() => {
-      editorRef.current?.focus();
-      document.execCommand("insertHTML", false, html);
-      prepareMedia(editorRef.current);
+      const editor = editorRef.current;
+      if (!editor) return;
+      const range = caretRef.current;
+      let block: Node | null = null;
+      if (range && editor.contains(range.endContainer)) {
+        block =
+          range.endContainer === editor
+            ? (editor.childNodes[Math.max(0, range.endOffset - 1)] ?? null)
+            : range.endContainer;
+        while (block && block.parentNode !== editor) block = block.parentNode;
+      }
+      const tpl = document.createElement("template");
+      tpl.innerHTML = html;
+      const added = [...tpl.content.childNodes];
+      if (!added.length) return;
+      editor.insertBefore(tpl.content, block ? block.nextSibling : null);
+      // Put the cursor after the new content so the next insert follows it.
+      const after = document.createRange();
+      after.setStartAfter(added[added.length - 1]);
+      after.collapse(true);
+      caretRef.current = after;
+      const first = added.find((n) => n instanceof HTMLElement) as HTMLElement | undefined;
+      first?.scrollIntoView({ block: "nearest" });
+      prepareMedia(editor);
       setDirty(true);
     }, 0);
   };
@@ -2656,13 +2798,13 @@ function EditorPage({
                 <div className="panel-tools">
                   <button
                     onClick={() => {
-                      // Past templates belong to the AI Assistant, so open that tab first.
+                      // Past chats belong to the AI Assistant, so open that tab first.
                       setSideTab("ai");
-                      setTemplatesOpen(sideTab === "ai" ? !templatesOpen : true);
+                      setPastChatsOpen(sideTab === "ai" ? !pastChatsOpen : true);
                     }}
-                    title="Past templates"
-                    aria-label="Past templates"
-                    aria-expanded={templatesOpen}
+                    title="Past chats"
+                    aria-label="Past chats"
+                    aria-pressed={sideTab === "ai" && pastChatsOpen}
                   >
                     <Icon name="clock" />
                   </button>
@@ -2686,8 +2828,10 @@ function EditorPage({
                     setSideTab("ref");
                   }}
                   hideHeading
-                  templatesOpen={templatesOpen}
-                  setTemplatesOpen={setTemplatesOpen}
+                  chats={chats}
+                  setChats={setChats}
+                  pastOpen={pastChatsOpen}
+                  setPastOpen={setPastChatsOpen}
                 />
               </div>
               <div
@@ -3395,6 +3539,7 @@ type SavedData = {
   lessons: Record<string, Lesson[]>;
   subpartsByLesson: Record<string, any[]>;
   quizzesByLesson: Record<string, Quiz>;
+  chatsByLesson?: Record<string, AIChat[]>;
 };
 const isRecord = (x: unknown): x is Record<string, any> =>
   !!x && typeof x === "object" && !Array.isArray(x);
@@ -3429,6 +3574,22 @@ function loadSavedData(): SavedData | null {
       (q) => isRecord(q) && typeof q.status === "string" && Array.isArray(q.questions),
     );
     if (!(lessonsOk && subpartsOk && quizzesOk)) return null;
+    // Data saved before AI chats were kept (or broken chat data): start from the demo chats.
+    const chatsOk =
+      isRecord(d.chatsByLesson) &&
+      Object.values(d.chatsByLesson).every(
+        (list) =>
+          Array.isArray(list) &&
+          list.every(
+            (c: any) =>
+              isRecord(c) &&
+              typeof c.id === "string" &&
+              typeof c.title === "string" &&
+              typeof c.savedAt === "string" &&
+              Array.isArray(c.messages),
+          ),
+      );
+    if (!chatsOk) delete d.chatsByLesson;
     // Data saved before quizzes had a published copy: a Published quiz's questions are its published copy.
     for (const q of Object.values(d.quizzesByLesson) as any[]) {
       if (!Array.isArray(q.published)) q.published = q.status === "Published" ? q.questions : null;
@@ -3471,6 +3632,9 @@ export default function App() {
           ),
         },
     ),
+    [chatsByLesson, setChatsByLesson] = useState<Record<string, AIChat[]>>(
+      () => saved?.chatsByLesson ?? demoData.lessonChats,
+    ),
     [toastMessage, setToastMessage] = useState("");
   const subject = demoData.subjects.find((s) => s.id === subjectId)!;
   const toast = (message: string) => {
@@ -3482,7 +3646,7 @@ export default function App() {
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ lessons, subpartsByLesson, quizzesByLesson }),
+        JSON.stringify({ lessons, subpartsByLesson, quizzesByLesson, chatsByLesson }),
       );
       saveFailed.current = false;
     } catch {
@@ -3490,7 +3654,7 @@ export default function App() {
       if (!saveFailed.current) toast("Couldn't save on this device – storage may be full");
       saveFailed.current = true;
     }
-  }, [lessons, subpartsByLesson, quizzesByLesson]);
+  }, [lessons, subpartsByLesson, quizzesByLesson, chatsByLesson]);
   const resetData = () => {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -3642,6 +3806,10 @@ export default function App() {
             goSubparts={() => setScreen("subparts")}
             goDashboard={dashboard}
             toast={toast}
+            chats={chatsByLesson[lesson.id] ?? []}
+            setChats={(update: (list: AIChat[]) => AIChat[]) =>
+              setChatsByLesson((all) => ({ ...all, [lesson.id]: update(all[lesson.id] ?? []) }))
+            }
           />
         )}
         {screen === "quiz" && lesson && (
