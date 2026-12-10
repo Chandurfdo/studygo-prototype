@@ -694,11 +694,15 @@ function StudentsPanel({ count }: { count: number }) {
   const grade = useContext(GradeContext);
   return (
     <aside className="students-panel">
-      <div className="panel-icon">
-        <Icon name="users" />
+      <div className="students-head">
+        <div className="panel-icon">
+          <Icon name="users" />
+        </div>
+        <div>
+          <h3>Students Following</h3>
+          <strong className="student-count">{count} students</strong>
+        </div>
       </div>
-      <h3>Students Following</h3>
-      <strong className="student-count">{count} students</strong>
       <div className="student-list">
         {demoData.students.map((s, i) => (
           <div className="student-item" key={s.id}>

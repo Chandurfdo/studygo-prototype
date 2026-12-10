@@ -3567,3 +3567,50 @@ button.term-chip:hover {
   color: var(--muted);
   white-space: nowrap;
 }
+
+/* Subject page: students panel header on one line */
+.students-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.students-head .panel-icon {
+  margin-bottom: 0;
+  flex: none;
+}
+.students-head h3 {
+  margin: 0 0 3px;
+}
+/* Desktop: the subject page fills the screen under the navbar + breadcrumbs (60 + 51px).
+   The page doesn't scroll; the student list and the lessons area scroll on their own. */
+@media (min-width: 1001px) {
+  .subject-layout {
+    height: calc(100vh - 111px);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .students-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .students-panel .student-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .students-panel .text-button {
+    flex: none;
+    align-self: flex-start;
+  }
+  .subject-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* Pinned to the top of the lessons scroll area (not the page). */
+  .subject-content .lesson-tools {
+    top: 0;
+  }
+}
