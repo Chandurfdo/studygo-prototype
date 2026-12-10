@@ -49,15 +49,22 @@ h1, h2, h3, p { margin: 0; }
 .sg-steps{list-style:none;margin:0;padding:0;display:flex;flex:1;min-width:0}
 .sg-steps li{flex:1;min-width:0;position:relative}
 .sg-steps li+li:before{content:'';position:absolute;top:16px;left:-50%;right:50%;height:2px;background:#dfe3ec;margin:0 22px}
-.sg-steps li.sg-step-done+li:before,.sg-steps li.sg-step-done+li.sg-step-current:before{background:var(--fill)}
+.sg-steps li.sg-after-done:before{background:#22a06b}
 .sg-steps button{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 4px;border-radius:10px}
 .sg-step-dot{position:relative;z-index:1;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;background:#fff;border:2px solid #d3d8e6;color:#6a7287}
-.sg-step-done .sg-step-dot{border-color:var(--fill);color:var(--fill)}
-.sg-step-current .sg-step-dot{background:var(--fill);border-color:var(--fill);color:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
+.sg-step-done .sg-step-dot{background:#22a06b;border-color:#22a06b;color:#fff}
+.sg-step-current .sg-step-dot{background:var(--fill);border-color:var(--fill);color:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
 .sg-step-title{max-width:100%;font-size:12px;font-weight:600;color:#6a7287;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-step-done .sg-step-title{color:#4e566a}
 .sg-step-current .sg-step-title{color:var(--fill);font-weight:800}
-.sg-steps button:hover .sg-step-dot{border-color:var(--fill)}
+.sg-step-upcoming button:hover .sg-step-dot{border-color:#a9b0c2}
 .sg-step-count{flex:none;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
+.sg-step-count b{color:#1b7f55}
+/* Compact lesson header (lesson, reader and quiz screens) */
+.sg-lesson-header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:26px}
+.sg-lesson-kicker{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--fill)}
+.sg-lesson-header h1{font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.03em;margin-top:4px}
+.sg-lesson-header .sg-grade-badge{font-size:12px;padding:6px 11px}
 .sg-reader-body{padding:30px 36px 10px}
 .sg-reader-body h2{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0 0 14px}
 .sg-reader-body .sg-teacher-html{font-size:17px;line-height:1.8}

@@ -7,8 +7,8 @@ type SavedAnswer = { selected: number; correct: boolean }
 type ProgressState = {
   answers: Record<string, Record<number, SavedAnswer>>
   hints: Record<string, number[]>
-  // Lesson parts (section indexes) each lesson's reader has shown. Optional: older saved progress has none.
-  viewed?: Record<string, number[]>
+  // Lesson parts (section indexes) the student finished with "Next part" / "Finish". Optional: older saved progress has none.
+  completed?: Record<string, number[]>
 }
 
 const emptyProgress: ProgressState = { answers: {}, hints: {} }
@@ -177,12 +177,12 @@ export default function StudentApp({
     if (shown.includes(questionIndex + 1)) return
     setProgress((current) => ({ ...current, hints: { ...current.hints, [lesson.id]: [...shown, questionIndex + 1] } }))
   }
-  const viewedParts = (lesson && progress.viewed?.[lesson.id]) || []
-  // Open the reader at the first part the student hasn't viewed yet (or the first part if all are viewed).
+  const completedParts = (lesson && progress.completed?.[lesson.id]) || []
+  // Open the reader at the first part the student hasn't completed yet (or the first part if all are done).
   const openContent = () => {
     if (!lesson) return
-    const seen = progress.viewed?.[lesson.id] || []
-    const next = lesson.sections.findIndex((_, i) => !seen.includes(i))
+    const done = progress.completed?.[lesson.id] || []
+    const next = lesson.sections.findIndex((_, i) => !done.includes(i))
     setPart(next === -1 ? 0 : next)
     setScreen('content')
   }
@@ -191,14 +191,14 @@ export default function StudentApp({
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     readerRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
   }
-  // Mark the part on screen as viewed.
-  useEffect(() => {
-    if (screen !== 'content' || !lesson || part >= lesson.sections.length) return
+  // A part counts as completed only when the student moves on from it with "Next part" or "Finish".
+  const completePart = (index: number) => {
+    if (!lesson) return
     setProgress((current) => {
-      const seen = current.viewed?.[lesson.id] || []
-      return seen.includes(part) ? current : { ...current, viewed: { ...current.viewed, [lesson.id]: [...seen, part] } }
+      const done = current.completed?.[lesson.id] || []
+      return done.includes(index) ? current : { ...current, completed: { ...current.completed, [lesson.id]: [...done, index] } }
     })
-  }, [screen, lesson?.id, part])
+  }
   const goBack = () => {
     if (screen === 'subject') setScreen('dashboard')
     else if (screen === 'lesson') setScreen('subject')
@@ -233,8 +233,8 @@ export default function StudentApp({
   )
 
   const lessonHeading = lesson && (
-    <div className="sg-heading-row">
-      <div><h1>{subject.name}</h1><p className="sg-lesson-subtitle">Lesson {lessonIndex + 1} – {lesson.title}</p></div>
+    <div className="sg-lesson-header" style={{ '--accent': subject.color, '--fill': readableFill(subject.color) } as React.CSSProperties}>
+      <div><p className="sg-lesson-kicker">Lesson {lessonIndex + 1} · {subject.name}</p><h1>{lesson.title}</h1></div>
       <span className="sg-grade-badge">Grade {grade}</span>
     </div>
   )
@@ -346,6 +346,7 @@ export default function StudentApp({
     const isLast = current === total - 1
     const hasQuiz = lesson.questions.length > 0
     const finish = () => {
+      completePart(current)
       if (hasQuiz) { setQuestionIndex(0); setScreen('quiz') }
       else { setToast('Lesson complete – well done!'); setScreen('lesson') }
     }
@@ -359,23 +360,28 @@ export default function StudentApp({
               <div className="sg-steps-bar">
                 <ol className="sg-steps" aria-label="Lesson parts">
                   {lesson.sections.map((item, index) => {
-                    const done = viewedParts.includes(index) && index !== current
+                    const done = completedParts.includes(index)
+                    const state = index === current ? 'sg-step-current' : done ? 'sg-step-done' : 'sg-step-upcoming'
                     return (
-                      <li key={index} className={`${index === current ? 'sg-step-current' : ''} ${done ? 'sg-step-done' : ''}`}>
+                      // `sg-after-done` colours the line leading into this step when the step before it is completed.
+                      <li key={index} className={`${state} ${completedParts.includes(index - 1) ? 'sg-after-done' : ''}`}>
                         <button
                           aria-current={index === current ? 'step' : undefined}
-                          aria-label={`Part ${index + 1}: ${item.title}${done ? ' (viewed)' : ''}`}
+                          aria-label={`Part ${index + 1}: ${item.title}${done ? ' (completed)' : ''}`}
                           title={item.title}
                           onClick={() => goPart(index)}
                         >
-                          <span className="sg-step-dot" aria-hidden="true">{done ? '✓' : index + 1}</span>
+                          <span className="sg-step-dot" aria-hidden="true">{state === 'sg-step-done' ? '✓' : index + 1}</span>
                           <span className="sg-step-title">{item.title}</span>
                         </button>
                       </li>
                     )
                   })}
                 </ol>
-                <span className="sg-step-count">Part {current + 1} of {total}</span>
+                <span className="sg-step-count">
+                  Part {current + 1} of {total}
+                  {completedParts.length > 0 && <b> · {completedParts.length} completed</b>}
+                </span>
               </div>
               <div className="sg-reader-body">
                 <h2>{section.title}</h2>
@@ -390,7 +396,7 @@ export default function StudentApp({
                     ✓ {hasQuiz ? <>Finish &amp; go to Quiz <Icon name="arrow" size={17} /></> : 'Finish lesson'}
                   </button>
                 ) : (
-                  <button className="sg-primary-btn sg-reader-next" onClick={() => goPart(current + 1)}>Next part <Icon name="arrow" size={17} /></button>
+                  <button className="sg-primary-btn sg-reader-next" onClick={() => { completePart(current); goPart(current + 1) }}>Next part <Icon name="arrow" size={17} /></button>
                 )}
               </div>
             </article>
