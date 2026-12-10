@@ -3561,29 +3561,81 @@ td:first-child {
   }
 }
 
-/* Lesson editor side panel: "expand" only widens it in place (both tabs stay). */
+/* Lesson editor: drag the divider to resize the side panel. 17px between the cards
+   = 4px gap + 9px handle + 4px gap. Limits mirror the JS: panel 320px–65%, editor ≥ 560px. */
+.panel-resizer {
+  display: none;
+}
 @media (min-width: 1001px) {
   .editor-columns {
     display: flex;
-    gap: 17px;
+    gap: 4px;
   }
   .editor-main {
     flex: 1;
-    min-width: 0;
+    min-width: 560px;
   }
   .editor-sidebar {
     flex: none;
     width: clamp(400px, 30%, 480px);
-    /* Keep the editor usable even when the panel is wide. */
-    max-width: calc(100% - 420px);
-    transition: width 0.25s ease;
+    min-width: 320px;
+    max-width: min(65%, calc(100% - 577px));
+    transition: width 0.2s ease;
   }
-  .editor-columns.panel-wide .editor-sidebar {
-    width: 58%;
+  .editor-columns.is-resizing .editor-sidebar {
+    transition: none;
+  }
+  .panel-resizer {
+    flex: none;
+    width: 9px;
+    display: grid;
+    place-items: center;
+    cursor: col-resize;
+    touch-action: none;
+    border-radius: 5px;
+    outline: none;
+  }
+  .panel-resizer span {
+    width: 3px;
+    height: 36px;
+    border-radius: 3px;
+    background: #c9cfdd;
+    transition:
+      background 0.15s,
+      height 0.15s;
+  }
+  .panel-resizer:hover,
+  .panel-resizer:focus-visible,
+  .editor-columns.is-resizing .panel-resizer {
+    background: #3f5de714;
+  }
+  .panel-resizer:hover span,
+  .panel-resizer:focus-visible span,
+  .editor-columns.is-resizing .panel-resizer span {
+    background: var(--primary);
+    height: 56px;
   }
 }
 @media (min-width: 1001px) and (prefers-reduced-motion: reduce) {
   .editor-sidebar {
     transition: none;
   }
+}
+/* No text selection while dragging the divider. */
+body.panel-resizing,
+body.panel-resizing * {
+  user-select: none !important;
+  cursor: col-resize !important;
+}
+/* Toolbar and footer never wrap. */
+.editor-card .toolbar {
+  flex-wrap: nowrap;
+}
+.editor-card .toolbar button {
+  white-space: nowrap;
+  flex: none;
+}
+.editor-actions .button,
+.editor-actions > div:first-child > span:last-child {
+  white-space: nowrap;
 }

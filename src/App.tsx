@@ -124,11 +124,6 @@ const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
         <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
       </>
     ),
-    collapse: (
-      <>
-        <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
-      </>
-    ),
     send: (
       <>
         <path d="m22 2-7 20-4-9-9-4Z" />
@@ -2285,6 +2280,11 @@ function CropModal({
   );
 }
 
+// Lesson editor side panel resizing
+const PANEL_WIDTH_KEY = "studygo-editor-panel-width",
+  PANEL_MIN = 320,
+  EDITOR_MIN = 560,
+  PANEL_GAP = 17;
 function EditorPage({
   subject,
   lesson,
@@ -2309,10 +2309,72 @@ function EditorPage({
     [publish, setPublish] = useState(false),
     [pdf, setPdf] = useState({ name: "", url: "" }),
     [refPdfs, setRefPdfs] = useState<RefPdf[]>([]),
-    // Expanding only widens the side panel in place; both tabs stay available.
-    [panelWide, setPanelWide] = useState(false),
+    // Side panel width set with the drag handle; null = default width from CSS.
+    [panelWidth, setPanelWidth] = useState<number | null>(() => {
+      try {
+        const saved = Number(window.localStorage.getItem(PANEL_WIDTH_KEY));
+        return saved >= PANEL_MIN ? saved : null;
+      } catch {
+        return null;
+      }
+    }),
+    [resizingPanel, setResizingPanel] = useState(false),
     [sideTab, setSideTab] = useState<"ai" | "ref">("ai"),
     [templatesOpen, setTemplatesOpen] = useState(false);
+  const columnsRef = useRef<HTMLDivElement>(null),
+    sidebarRef = useRef<HTMLElement>(null);
+  // Side panel: at least 320px and at most 65% of the page; the editor keeps at least 560px.
+  const clampPanel = (w: number) => {
+    const total = columnsRef.current?.clientWidth ?? window.innerWidth;
+    const max = Math.max(PANEL_MIN, Math.min(total * 0.65, total - EDITOR_MIN - PANEL_GAP));
+    return Math.round(Math.min(max, Math.max(PANEL_MIN, w)));
+  };
+  const savePanelWidth = (w: number | null) => {
+    try {
+      if (w === null) window.localStorage.removeItem(PANEL_WIDTH_KEY);
+      else window.localStorage.setItem(PANEL_WIDTH_KEY, String(w));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  // Pointer capture keeps the drag going (and ends it) even if the pointer leaves the window.
+  const startPanelResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !sidebarRef.current) return;
+    e.preventDefault();
+    const handle = e.currentTarget,
+      startX = e.clientX,
+      startWidth = sidebarRef.current.getBoundingClientRect().width;
+    let latest = startWidth;
+    handle.setPointerCapture(e.pointerId);
+    setResizingPanel(true);
+    document.body.classList.add("panel-resizing");
+    const move = (ev: PointerEvent) => {
+      // Dragging left widens the panel; dragging right narrows it.
+      latest = clampPanel(startWidth + (startX - ev.clientX));
+      setPanelWidth(latest);
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      handle.removeEventListener("lostpointercapture", end);
+      document.body.classList.remove("panel-resizing");
+      setResizingPanel(false);
+      savePanelWidth(Math.round(latest));
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+    handle.addEventListener("lostpointercapture", end);
+  };
+  const resizePanelWithKeys = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const current = sidebarRef.current?.getBoundingClientRect().width ?? PANEL_MIN;
+    const next = clampPanel(current + (e.key === "ArrowLeft" ? 20 : -20));
+    setPanelWidth(next);
+    savePanelWidth(next);
+  };
   // The "Subpart N – " prefix stays in the saved title but isn't shown in the editable field.
   const titlePrefix = title.match(/^Subpart \d+ – /)?.[0] ?? "";
   // The newest published version is the one students see.
@@ -2458,7 +2520,7 @@ function EditorPage({
         </label>
       </InnerHeader>
       <main className="editor-page">
-        <div className={`editor-columns ${panelWide ? "panel-wide" : ""}`}>
+        <div ref={columnsRef} className={`editor-columns ${resizingPanel ? "is-resizing" : ""}`}>
           <div className="editor-main">
             <section className="editor-card">
               {readOnly && (
@@ -2546,7 +2608,27 @@ function EditorPage({
               )}
             </section>
           </div>
-          <aside className="editor-sidebar">
+          <div
+            className="panel-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize side panel"
+            title="Drag to resize"
+            tabIndex={0}
+            onPointerDown={startPanelResize}
+            onKeyDown={resizePanelWithKeys}
+            onDoubleClick={() => {
+              setPanelWidth(null);
+              savePanelWidth(null);
+            }}
+          >
+            <span aria-hidden="true" />
+          </div>
+          <aside
+            className="editor-sidebar"
+            ref={sidebarRef}
+            style={panelWidth ? { width: panelWidth } : undefined}
+          >
             <div className="side-tabs-panel">
               <div className="side-tabs-bar">
                 <div className="ref-tabs" role="tablist" aria-label="Side panel">
@@ -2584,14 +2666,6 @@ function EditorPage({
                   >
                     <Icon name="clock" />
                   </button>
-                  <button
-                    onClick={() => setPanelWide(!panelWide)}
-                    title={panelWide ? "Collapse panel" : "Expand panel"}
-                    aria-label={panelWide ? "Collapse panel" : "Expand panel"}
-                    aria-pressed={panelWide}
-                  >
-                    <Icon name={panelWide ? "collapse" : "expand"} />
-                  </button>
                 </div>
               </div>
               {/* Both panes stay mounted so chat history and the open PDF survive tab switches. */}
@@ -2604,7 +2678,7 @@ function EditorPage({
               >
                 <AIAssistant
                   expanded={false}
-                  setExpanded={() => setPanelWide(true)}
+                  setExpanded={() => {}}
                   insertContent={insert}
                   referencePdfs={refPdfs}
                   onPdfsUploaded={(items: RefPdf[]) => {
