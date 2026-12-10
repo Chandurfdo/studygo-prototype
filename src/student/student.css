@@ -120,3 +120,14 @@ h1, h2, h3, p { margin: 0; }
 .sg-subject-card:hover .sg-subject-tile,.sg-subject-card:focus-visible .sg-subject-tile{transform:rotate(10deg)}
 .sg-subject-no-lessons{font-size:13px;font-weight:600;color:#6b7387}
 @media (prefers-reduced-motion:reduce){.sg-subject-tile{transition:none}}
+
+/* Subject page: compact back + breadcrumb row and "Lessons (n)" row */
+.sg-subject-crumbrow{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:14px;color:#969cad}
+.sg-subject-back{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#4e566a;background:#fff;border:1px solid #dfe2eb}
+.sg-subject-back:hover,.sg-subject-back:focus-visible{color:var(--primary);border-color:currentColor}
+.sg-subject-crumb{color:#626a80;font-weight:600}
+.sg-subject-crumb:hover,.sg-subject-crumb:focus-visible{color:var(--primary);text-decoration:underline}
+.sg-subject-crumbrow strong{color:var(--ink);font-weight:800}
+.sg-subject-lessons-top{margin-bottom:16px}
+.sg-subject-lessons-top h2{font-size:22px}
+.sg-app-shell:has(> .sg-subject-crumbrow){padding-top:20px}

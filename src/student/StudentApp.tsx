@@ -158,16 +158,29 @@ export default function StudentApp({
     const withQuiz = s.lessons.filter((l) => l.questions.length)
     return withQuiz.length ? Math.round(withQuiz.reduce((sum, l) => sum + lessonProgress(l), 0) / withQuiz.length) : 0
   }
-  // A lesson unlocks when the previous lesson's quiz is 50% done (or it has no quiz yet).
-  const isUnlocked = (index: number) => {
-    if (index === 0) return true
-    const prev = lessons[index - 1]
-    return !prev.questions.length || lessonProgress(prev) >= 50
+  // Quiz score: correct answers out of all the quiz's questions, as a percentage.
+  const quizScore = (l: StudentLesson) => {
+    if (!l.questions.length) return 0
+    const correct = Object.values(progress.answers[l.id] || {}).filter((a) => a.correct).length
+    return Math.round((correct / l.questions.length) * 100)
+  }
+  // Lesson 1 is always open. Lesson N opens only if lesson N-1 is open AND
+  // (lesson N-1 has no published quiz OR the student scored at least 50% on it).
+  const passedQuiz = (l: StudentLesson) => !l.questions.length || quizScore(l) >= 50
+  const isUnlocked = (index: number): boolean => {
+    for (let i = 1; i <= index; i++) if (!passedQuiz(lessons[i - 1])) return false
+    return true
+  }
+  // The lesson whose quiz is holding a locked lesson back (the first one not yet passed).
+  const lockMessage = (index: number) => {
+    let blocker = 0
+    while (blocker < index - 1 && passedQuiz(lessons[blocker])) blocker++
+    return `Score at least 50% on Lesson ${blocker + 1}'s quiz to unlock`
   }
 
   const goSubject = (id: string) => { setSubjectId(id); setSearch(''); setSort('lesson'); setScreen('subject') }
   const openLesson = (index: number) => {
-    if (!isUnlocked(index)) { setToast(`Complete 50% of Lesson ${index}'s quiz to unlock`); return }
+    if (!isUnlocked(index)) { setToast(lockMessage(index)); return }
     setLessonId(lessons[index].id); openContent(lessons[index])
   }
   const answerQuestion = (selected: number) => {
@@ -176,8 +189,10 @@ export default function StudentApp({
     if (answers[number]) return
     const updated = { ...answers, [number]: { selected, correct: selected === lesson.questions[questionIndex].correct } }
     setProgress((current) => ({ ...current, answers: { ...current.answers, [lesson.id]: updated } }))
-    const halfway = Math.ceil(lesson.questions.length / 2)
-    if (Object.keys(updated).length === halfway && lessonIndex < lessons.length - 1) setToast(`Lesson ${lessonIndex + 2} unlocked!`)
+    // Tell the student when this answer takes their score to 50% and opens the next lesson.
+    const correct = (a: Record<string, { correct: boolean }>) => Object.values(a).filter((x) => x.correct).length
+    const pass = lesson.questions.length / 2
+    if (correct(answers) < pass && correct(updated) >= pass && lessonIndex < lessons.length - 1) setToast(`Lesson ${lessonIndex + 2} unlocked!`)
   }
   const showHint = () => {
     if (!lesson) return
@@ -288,13 +303,14 @@ export default function StudentApp({
     listed.sort((a, b) => sort === 'name' ? a.value.title.localeCompare(b.value.title) : sort === 'progress' ? lessonProgress(b.value) - lessonProgress(a.value) : a.index - b.index)
     body = (
       <>
-        {crumbs}
-        <div className="sg-heading-row sg-subject-heading" style={{ '--accent': subject.color } as React.CSSProperties}>
-          <div><span className="sg-subject-kicker">Grade {grade} course</span><h1>{subject.name}</h1><p>Choose a lesson and keep your momentum going.</p></div>
-          <span className="sg-grade-badge">Grade {grade}</span>
-        </div>
-        <section className="sg-section-top">
-          <h2>Course lessons</h2>
+        <nav className="sg-subject-crumbrow" aria-label="Breadcrumb">
+          <button className="sg-subject-back" onClick={() => setScreen('dashboard')} aria-label="Back to My subjects" title="Back to My subjects"><Icon name="back" size={18} /></button>
+          <button className="sg-subject-crumb" onClick={() => setScreen('dashboard')}>My subjects</button>
+          <span aria-hidden="true">/</span>
+          <strong aria-current="page">{subject.name}</strong>
+        </nav>
+        <section className="sg-section-top sg-subject-lessons-top">
+          <h2>Lessons ({listed.length})</h2>
           <div className="sg-filters">
             <label className="sg-search-box"><Icon name="search" size={18} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search lessons" aria-label="Search lessons" /></label>
             <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort lessons"><option value="lesson">Lesson number</option><option value="name">Name (A–Z)</option><option value="progress">Progress</option></select>
@@ -319,7 +335,7 @@ export default function StudentApp({
                     <button disabled={!unlocked} onClick={(e) => { e.stopPropagation(); openLesson(index) }}>Go to lesson <Icon name="arrow" size={17} /></button>
                     <div className="sg-lesson-progress-label"><span>Progress</span><strong>{value.questions.length ? `${pct}%` : 'No quiz yet'}</strong></div>
                     <ProgressBar value={pct} color={value.color} compact />
-                    {!unlocked && <small>Complete 50% of Lesson {index}'s quiz to unlock</small>}
+                    {!unlocked && <small>{lockMessage(index)}</small>}
                   </div>
                 </article>
               )
