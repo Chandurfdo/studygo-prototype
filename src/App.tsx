@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  Fragment,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { demoData, lessonColors, Status } from "./data";
 import mathsPattern from "./assets/maths-pattern.png";
 import sciencePattern from "./assets/science-pattern.png";
@@ -76,6 +85,183 @@ const initials = (name: string) =>
 const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
   const paths: Record<string, React.ReactNode> = {
     chevron: <path d="m7 10 5 5 5-5" />,
+    bold: (
+      <>
+        <path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8" />
+      </>
+    ),
+    italic: (
+      <>
+        <path d="M19 4h-9" />
+        <path d="M14 20H5" />
+        <path d="M15 4 9 20" />
+      </>
+    ),
+    underline: (
+      <>
+        <path d="M6 4v6a6 6 0 0 0 12 0V4" />
+        <path d="M4 20h16" />
+      </>
+    ),
+    highlight: (
+      <>
+        <path d="m9 11-6 6v3h9l3-3" />
+        <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+      </>
+    ),
+    superscript: (
+      <>
+        <path d="m4 19 8-8" />
+        <path d="m12 19-8-8" />
+        <path d="M20 12h-4c0-1.5.44-2 1.5-2.5S20 8.33 20 7c0-.47-.17-.93-.48-1.29a2.11 2.11 0 0 0-2.62-.44c-.42.24-.74.62-.9 1.07" />
+      </>
+    ),
+    subscript: (
+      <>
+        <path d="m4 5 8 8" />
+        <path d="m12 5-8 8" />
+        <path d="M20 19h-4c0-1.5.44-2 1.5-2.5S20 15.33 20 14c0-.47-.17-.93-.48-1.29a2.11 2.11 0 0 0-2.62-.44c-.42.24-.74.62-.9 1.07" />
+      </>
+    ),
+    list: (
+      <>
+        <path d="M8 6h13" />
+        <path d="M8 12h13" />
+        <path d="M8 18h13" />
+        <path d="M3 6h.01" />
+        <path d="M3 12h.01" />
+        <path d="M3 18h.01" />
+      </>
+    ),
+    "list-ordered": (
+      <>
+        <path d="M10 6h11" />
+        <path d="M10 12h11" />
+        <path d="M10 18h11" />
+        <path d="M4 6h1v4" />
+        <path d="M4 10h2" />
+        <path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />
+      </>
+    ),
+    callout: (
+      <>
+        <path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+        <path d="M7 4v16" />
+        <path d="M11 9h6" />
+        <path d="M11 14h4" />
+      </>
+    ),
+    table: (
+      <>
+        <path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+        <path d="M3 9h18" />
+        <path d="M3 15h18" />
+        <path d="M9 3v18" />
+        <path d="M15 3v18" />
+      </>
+    ),
+    divider: (
+      <>
+        <path d="M3 12h18" />
+        <path d="M8 6h8" />
+        <path d="M8 18h8" />
+      </>
+    ),
+    link: (
+      <>
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </>
+    ),
+    "align-left": (
+      <>
+        <path d="M21 6H3" />
+        <path d="M15 12H3" />
+        <path d="M17 18H3" />
+      </>
+    ),
+    "align-centre": (
+      <>
+        <path d="M21 6H3" />
+        <path d="M17 12H7" />
+        <path d="M19 18H5" />
+      </>
+    ),
+    undo: (
+      <>
+        <path d="M3 7v6h6" />
+        <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+      </>
+    ),
+    redo: (
+      <>
+        <path d="M21 7v6h-6" />
+        <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7" />
+      </>
+    ),
+    video: (
+      <>
+        <path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" />
+        <path d="m10 9 5 3-5 3Z" />
+      </>
+    ),
+    eraser: (
+      <>
+        <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
+        <path d="M22 21H7" />
+        <path d="m5 11 9 9" />
+      </>
+    ),
+    strike: (
+      <>
+        <path d="M16 4H9a3 3 0 0 0-2.83 4" />
+        <path d="M14 12a4 4 0 0 1 0 8H6" />
+        <path d="M4 12h16" />
+      </>
+    ),
+    "align-right": (
+      <>
+        <path d="M21 6H3" />
+        <path d="M21 12H9" />
+        <path d="M21 18H7" />
+      </>
+    ),
+    justify: (
+      <>
+        <path d="M3 6h18" />
+        <path d="M3 12h18" />
+        <path d="M3 18h18" />
+      </>
+    ),
+    indent: (
+      <>
+        <path d="m3 8 4 4-4 4" />
+        <path d="M21 12H11" />
+        <path d="M21 6H11" />
+        <path d="M21 18H11" />
+      </>
+    ),
+    outdent: (
+      <>
+        <path d="m7 8-4 4 4 4" />
+        <path d="M21 12H11" />
+        <path d="M21 6H11" />
+        <path d="M21 18H11" />
+      </>
+    ),
+    quote: (
+      <>
+        <path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" />
+        <path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" />
+      </>
+    ),
+    more: (
+      <>
+        <path d="M5 12h.01" />
+        <path d="M12 12h.01" />
+        <path d="M19 12h.01" />
+      </>
+    ),
     left: (
       <>
         <path d="m15 18-6-6 6-6" />
@@ -1291,6 +1477,169 @@ function SubpartsPage({
   );
 }
 
+// Toolbar buttons: name and shortcut are shown in each tooltip.
+type ToolId =
+  | "bold"
+  | "italic"
+  | "underline"
+  | "highlight"
+  | "colour"
+  | "strike"
+  | "superscript"
+  | "subscript"
+  | "symbols"
+  | "bullet"
+  | "numbered"
+  | "callout"
+  | "table"
+  | "divider"
+  | "link"
+  | "video"
+  | "left"
+  | "centre"
+  | "right"
+  | "justify"
+  | "indent"
+  | "outdent"
+  | "quote"
+  | "clear"
+  | "undo"
+  | "redo";
+const TOOLS: Record<ToolId, { name: string; keys?: string; icon: React.ReactNode }> = {
+  bold: { name: "Bold", keys: "Ctrl+B", icon: <Icon name="bold" size={16} /> },
+  italic: { name: "Italic", keys: "Ctrl+I", icon: <Icon name="italic" size={16} /> },
+  underline: { name: "Underline", keys: "Ctrl+U", icon: <Icon name="underline" size={16} /> },
+  highlight: { name: "Highlight", keys: "Ctrl+Shift+H", icon: <Icon name="highlight" size={16} /> },
+  // Drawn by the toolbar: an "A" with the current colour under it.
+  colour: { name: "Text colour", icon: null },
+  strike: { name: "Strikethrough", keys: "Ctrl+Shift+X", icon: <Icon name="strike" size={16} /> },
+  superscript: { name: "Superscript", keys: "Ctrl+.", icon: <Icon name="superscript" size={16} /> },
+  subscript: { name: "Subscript", keys: "Ctrl+,", icon: <Icon name="subscript" size={16} /> },
+  symbols: { name: "Maths symbols", icon: <b className="tool-sigma">Σ</b> },
+  bullet: { name: "Bullet list", keys: "Ctrl+Shift+8", icon: <Icon name="list" size={16} /> },
+  numbered: {
+    name: "Numbered list",
+    keys: "Ctrl+Shift+7",
+    icon: <Icon name="list-ordered" size={16} />,
+  },
+  callout: { name: "Callout box", icon: <Icon name="callout" size={16} /> },
+  table: { name: "Table", keys: "Ctrl+Alt+T", icon: <Icon name="table" size={16} /> },
+  divider: { name: "Divider line", keys: "Ctrl+Alt+R", icon: <Icon name="divider" size={16} /> },
+  link: { name: "Link", keys: "Ctrl+K", icon: <Icon name="link" size={16} /> },
+  video: { name: "YouTube video", icon: <Icon name="video" size={16} /> },
+  left: { name: "Align left", keys: "Ctrl+Shift+L", icon: <Icon name="align-left" size={16} /> },
+  centre: {
+    name: "Align centre",
+    keys: "Ctrl+Shift+E",
+    icon: <Icon name="align-centre" size={16} />,
+  },
+  right: { name: "Align right", keys: "Ctrl+Shift+R", icon: <Icon name="align-right" size={16} /> },
+  justify: { name: "Justify", keys: "Ctrl+Shift+J", icon: <Icon name="justify" size={16} /> },
+  indent: { name: "Indent", keys: "Tab", icon: <Icon name="indent" size={16} /> },
+  outdent: { name: "Outdent", keys: "Shift+Tab", icon: <Icon name="outdent" size={16} /> },
+  quote: { name: "Quote", keys: "Ctrl+Shift+9", icon: <Icon name="quote" size={16} /> },
+  clear: { name: "Clear formatting", keys: "Ctrl+\\", icon: <Icon name="eraser" size={16} /> },
+  undo: { name: "Undo", keys: "Ctrl+Z", icon: <Icon name="undo" size={16} /> },
+  redo: { name: "Redo", keys: "Ctrl+Y", icon: <Icon name="redo" size={16} /> },
+};
+// Always in the "More" menu.
+const MORE_TOOLS: ToolId[] = [
+  "strike",
+  "indent",
+  "outdent",
+  "quote",
+  "divider",
+  "link",
+  "video",
+  "clear",
+];
+// Main toolbar groups, left to right (a divider goes between groups).
+const TOOL_GROUPS: ToolId[][] = [
+  ["bold", "italic", "underline", "highlight", "colour"],
+  ["superscript", "subscript", "symbols"],
+  ["bullet", "numbered"],
+  ["callout", "table"],
+  ["left", "centre", "right", "justify"],
+];
+// When the toolbar is too narrow, these move into "More" in this order (from the right side).
+const OVERFLOW_ORDER: ToolId[] = [
+  "justify",
+  "right",
+  "centre",
+  "left",
+  "table",
+  "callout",
+  "symbols",
+  "numbered",
+  "bullet",
+  "subscript",
+  "superscript",
+  "colour",
+  "highlight",
+];
+// After all of those, the Image label and then the style label get shorter.
+const OVERFLOW_STEPS = OVERFLOW_ORDER.length + 2;
+const CALLOUT_TYPES = [
+  { type: "remember", label: "Remember" },
+  { type: "tip", label: "Tip" },
+  { type: "warning", label: "Warning" },
+  { type: "example", label: "Example" },
+];
+// A "Remember" box is a plain .callout (as saved before callouts had types).
+const calloutType = (box: Element) =>
+  CALLOUT_TYPES.find((t) => box.classList.contains(`callout-${t.type}`))?.type ?? "remember";
+const BLOCK_STYLES = [
+  { tag: "p", name: "Normal text" },
+  { tag: "h1", name: "Heading 1" },
+  { tag: "h2", name: "Heading 2" },
+  { tag: "h3", name: "Heading 3" },
+];
+const TEXT_COLOURS = [
+  { name: "Default", value: "" },
+  { name: "Red", value: "#c5221f" },
+  { name: "Blue", value: "#1a5fd0" },
+  { name: "Green", value: "#188038" },
+  { name: "Orange", value: "#c25e00" },
+];
+const MATHS_SYMBOLS = "× ÷ ± − = ≠ ≈ < > ≤ ≥ √ π ° % ½ ¼ ¾ ∞ ∠ △ ⊥ ∥".split(" ");
+const tableHtml =
+  "<table><thead><tr><th><br></th><th><br></th><th><br></th></tr></thead><tbody>" +
+  "<tr><td><br></td><td><br></td><td><br></td></tr>".repeat(2) +
+  "</tbody></table>";
+// Only web and mail links; a missing scheme becomes https://.
+const cleanUrl = (raw: string) => {
+  const url = raw.trim();
+  if (!url) return "";
+  const full = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+  return /^(https?|mailto):/i.test(full) ? full : "";
+};
+// YouTube video id from a watch, share (youtu.be), shorts or embed link.
+const youTubeId = (raw: string) => {
+  const m = raw
+    .trim()
+    .match(
+      /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})(?:[?&#].*)?$/i,
+    );
+  return m?.[1] ?? "";
+};
+const rgbToHex = (c: string) => {
+  const m = c.match(/\d+/g);
+  return m && m.length >= 3
+    ? "#" + m.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("")
+    : c.toLowerCase();
+};
+const opensPop = (id: ToolId) => ["colour", "symbols", "callout", "link", "video"].includes(id);
+type Popover = "style" | "colour" | "symbols" | "callout" | "more" | "link" | "video";
+const POPOVER_WIDTH: Record<Popover, number> = {
+  style: 220,
+  callout: 200,
+  colour: 190,
+  symbols: 232,
+  more: 250,
+  link: 340,
+  video: 360,
+};
+
 function Toolbar({
   editorRef,
   readOnly,
@@ -1300,93 +1649,833 @@ function Toolbar({
   readOnly: boolean;
   insertImage: () => void;
 }) {
-  const [active, setActive] = useState<Record<string, boolean>>({});
-  const run = (cmd: string, value?: string) => {
-    if (readOnly) return;
-    editorRef.current?.focus();
-    document.execCommand(cmd, false, value);
-    update();
+  const [active, setActive] = useState<Partial<Record<ToolId, boolean>>>({}),
+    [blockStyle, setBlockStyle] = useState("p"),
+    [textColour, setTextColour] = useState(""),
+    // How many overflow steps are applied (see OVERFLOW_ORDER), so the toolbar stays on one line.
+    [compact, setCompact] = useState(0),
+    [align, setAlign] = useState<"left" | "centre" | "right" | "justify">("left"),
+    [callout, setCallout] = useState<string | null>(null),
+    [pop, setPop] = useState<{ kind: Popover; left: number; top: number } | null>(null),
+    [url, setUrl] = useState(""),
+    [editingLink, setEditingLink] = useState(false),
+    [tableBar, setTableBar] = useState<{ top: number; left: number } | null>(null);
+  const barRef = useRef<HTMLDivElement>(null),
+    popRef = useRef<HTMLDivElement>(null),
+    neededWidth = useRef<number[]>([]),
+    savedRange = useRef<Range | null>(null);
+
+  // The element (inside the editor) where the selection ends, or null.
+  const selectionEl = () => {
+    const editor = editorRef.current,
+      sel = window.getSelection();
+    if (!editor || !sel?.rangeCount) return null;
+    const node = sel.getRangeAt(0).endContainer;
+    if (!editor.contains(node)) return null;
+    return node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
   };
-  const update = () =>
+  const inEditor = (selector: string) => {
+    const el = selectionEl()?.closest(selector);
+    return el && editorRef.current?.contains(el) ? (el as HTMLElement) : null;
+  };
+  // Tells the editor page its content changed (marks it unsaved).
+  const changed = () => editorRef.current?.dispatchEvent(new Event("input", { bubbles: true }));
+  // Top-level block holding the cursor (paragraph, heading, list, table…).
+  const currentBlock = () => {
+    const editor = editorRef.current;
+    let node: Node | null = selectionEl();
+    while (node && node.parentNode !== editor) node = node.parentNode;
+    return node;
+  };
+  const placeCaret = (node: Node, atEnd = false) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    range.collapse(!atEnd);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  };
+  // Puts the cursor back where it was before a popover took focus (or at the end of the lesson).
+  const saveSelection = () => {
+    const sel = window.getSelection();
+    savedRange.current =
+      sel?.rangeCount && editorRef.current?.contains(sel.getRangeAt(0).endContainer)
+        ? sel.getRangeAt(0).cloneRange()
+        : null;
+  };
+  const restoreSelection = () => {
+    const editor = editorRef.current,
+      sel = window.getSelection();
+    if (!editor || !sel) return;
+    editor.focus();
+    sel.removeAllRanges();
+    if (savedRange.current && editor.contains(savedRange.current.endContainer))
+      sel.addRange(savedRange.current);
+    else placeCaret(editor, true);
+  };
+  // New blocks go after the block holding the cursor (never splitting it), or at the end.
+  const insertBlock = (html: string) => {
+    const editor = editorRef.current;
+    if (!editor) return [];
+    const block = currentBlock();
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    const added = [...tpl.content.children] as HTMLElement[];
+    editor.insertBefore(tpl.content, block ? block.nextSibling : null);
+    // Keep an empty paragraph after a block at the very end, so the teacher can keep typing below it.
+    const last = added[added.length - 1];
+    if (last && !last.nextSibling) last.after(document.createElement("p"));
+    if (last?.nextElementSibling?.tagName === "P" && !last.nextElementSibling.childNodes.length)
+      last.nextElementSibling.appendChild(document.createElement("br"));
+    changed();
+    return added;
+  };
+
+  const update = () => {
+    const inside = !!selectionEl();
+    const block = (document.queryCommandValue("formatBlock") || "").toLowerCase();
+    if (inside) {
+      setBlockStyle(["h1", "h2", "h3"].includes(block) ? block : "p");
+      const colour = rgbToHex(document.queryCommandValue("foreColor") || "");
+      setTextColour(TEXT_COLOURS.find((c) => c.value && c.value === colour)?.value ?? "");
+      setAlign(
+        document.queryCommandState("justifyCenter")
+          ? "centre"
+          : document.queryCommandState("justifyRight")
+            ? "right"
+            : document.queryCommandState("justifyFull")
+              ? "justify"
+              : "left",
+      );
+      const box = inEditor("blockquote.callout");
+      setCallout(box ? calloutType(box) : null);
+    }
     setActive({
       bold: document.queryCommandState("bold"),
       italic: document.queryCommandState("italic"),
       underline: document.queryCommandState("underline"),
-      insertUnorderedList: document.queryCommandState("insertUnorderedList"),
-      insertOrderedList: document.queryCommandState("insertOrderedList"),
+      strike: document.queryCommandState("strikeThrough"),
+      highlight: !!inEditor("mark"),
+      superscript: document.queryCommandState("superscript"),
+      subscript: document.queryCommandState("subscript"),
+      bullet: document.queryCommandState("insertUnorderedList"),
+      numbered: document.queryCommandState("insertOrderedList"),
+      callout: !!inEditor("blockquote.callout"),
+      quote: !!inEditor("blockquote.quote"),
+      link: !!inEditor("a"),
     });
-  const btn = (label: React.ReactNode, cmd: string, title?: string) => (
+    placeTableBar();
+  };
+  // Small bar above the table that holds the cursor.
+  const placeTableBar = () => {
+    const table = readOnly ? null : inEditor("table");
+    const card = barRef.current?.closest(".editor-card");
+    if (!table || !card || !barRef.current) return setTableBar(null);
+    const c = card.getBoundingClientRect(),
+      t = table.getBoundingClientRect(),
+      minTop = barRef.current.getBoundingClientRect().bottom - c.top + 6;
+    setTableBar({ top: Math.max(minTop, t.top - c.top - 40), left: Math.max(8, t.left - c.left) });
+  };
+  useEffect(() => {
+    const editor = editorRef.current;
+    document.addEventListener("selectionchange", update);
+    editor?.addEventListener("scroll", placeTableBar);
+    return () => {
+      document.removeEventListener("selectionchange", update);
+      editor?.removeEventListener("scroll", placeTableBar);
+    };
+  });
+
+  const exec = (cmd: string, value?: string) => {
+    editorRef.current?.focus();
+    document.execCommand(cmd, false, value);
+    changed();
+    update();
+  };
+  const setStyle = (tag: string) => {
+    restoreSelection();
+    exec("formatBlock", tag);
+    setPop(null);
+  };
+  const toggleHighlight = () => {
+    const mark = inEditor("mark");
+    const sel = window.getSelection();
+    if (mark) {
+      mark.replaceWith(...mark.childNodes);
+    } else if (sel?.rangeCount && !sel.isCollapsed) {
+      const range = sel.getRangeAt(0);
+      const blocks = "p, h1, h2, h3, li, ul, ol, table, tr, td, th, blockquote, div, hr";
+      if (range.cloneContents().querySelector(blocks)) {
+        // Selection spans several blocks: a <mark> can't wrap them, so colour the text instead.
+        exec("hiliteColor", "#fff2a8");
+        return;
+      }
+      const el = document.createElement("mark");
+      el.appendChild(range.extractContents());
+      range.insertNode(el);
+      placeCaret(el, true);
+    } else return;
+    editorRef.current?.normalize();
+    changed();
+    update();
+  };
+  // Colour is written as <span style="color">; "Default" removes it again.
+  const applyColour = (value: string) => {
+    restoreSelection();
+    const editor = editorRef.current;
+    document.execCommand("styleWithCSS", false, "true");
+    // For "Default", colour with a marker first (the browser splits existing colours cleanly), then unwrap it.
+    const marker = "#010203";
+    document.execCommand("foreColor", false, value || marker);
+    document.execCommand("styleWithCSS", false, "false");
+    if (!value && editor) {
+      editor.querySelectorAll<HTMLElement>("[style*='color'], font[color]").forEach((el) => {
+        const c = rgbToHex(el.getAttribute("color") ?? el.style.color);
+        if (c !== marker) return;
+        el.style.removeProperty("color");
+        el.removeAttribute("color");
+        if (!el.getAttribute("style")) el.removeAttribute("style");
+        if ((el.tagName === "SPAN" || el.tagName === "FONT") && !el.attributes.length)
+          el.replaceWith(...el.childNodes);
+      });
+    }
+    setPop(null);
+    changed();
+    update();
+  };
+  const insertSymbol = (symbol: string) => {
+    restoreSelection();
+    document.execCommand("insertText", false, symbol);
+    setPop(null);
+    changed();
+    update();
+  };
+  // Removes bold, italic, underline, colour, highlight, superscript and subscript from the selection.
+  const clearFormatting = () => {
+    const editor = editorRef.current,
+      sel = window.getSelection();
+    if (!editor || !sel?.rangeCount || !editor.contains(sel.getRangeAt(0).endContainer)) return;
+    editor.focus();
+    document.execCommand("removeFormat");
+    const range = sel.rangeCount ? sel.getRangeAt(0) : null;
+    if (range)
+      editor.querySelectorAll("mark").forEach((m) => {
+        if (range.intersectsNode(m)) m.replaceWith(...m.childNodes);
+      });
+    editor.normalize();
+    changed();
+    update();
+  };
+  // Same type inside a callout removes the box; another type changes it; otherwise a new box is added.
+  const applyCallout = (type: string) => {
+    restoreSelection();
+    const box = inEditor("blockquote.callout");
+    const label = CALLOUT_TYPES.find((t) => t.type === type)?.label ?? "Remember";
+    const cls = type === "remember" ? "callout" : `callout callout-${type}`;
+    if (box && calloutType(box) === type) {
+      const first = box.firstChild;
+      box.replaceWith(...box.childNodes);
+      if (first) placeCaret(first, true);
+      changed();
+    } else if (box) {
+      box.className = cls;
+      // Swap the bold label at the start of the box, if it is still there.
+      const strong = box.querySelector("p:first-child > strong:first-child");
+      if (strong && CALLOUT_TYPES.some((t) => strong.textContent === `${t.label}:`))
+        strong.textContent = `${label}:`;
+      changed();
+    } else {
+      const [added] = insertBlock(
+        `<blockquote class="${cls}"><p><strong>${label}:</strong>&nbsp;</p></blockquote>`,
+      );
+      if (added) placeCaret(added.querySelector("p") ?? added, true);
+    }
+    setPop(null);
+    update();
+  };
+  // Quote: wraps the paragraph holding the cursor in a grey quote block (or removes it).
+  const toggleQuote = () => {
+    const quote = inEditor("blockquote.quote");
+    if (quote) {
+      const first = quote.firstChild;
+      quote.replaceWith(...quote.childNodes);
+      if (first) placeCaret(first, true);
+      changed();
+    } else {
+      const block = currentBlock();
+      if (block instanceof HTMLElement && /^(P|H[1-3])$/.test(block.tagName)) {
+        const q = document.createElement("blockquote");
+        q.className = "quote";
+        block.replaceWith(q);
+        q.appendChild(block);
+        placeCaret(block, true);
+        changed();
+      } else {
+        const [added] = insertBlock('<blockquote class="quote"><p><br></p></blockquote>');
+        if (added) placeCaret(added.querySelector("p") ?? added);
+      }
+    }
+    update();
+  };
+  // Headings never become list items: they turn into normal paragraphs first.
+  const makeList = (cmd: "insertUnorderedList" | "insertOrderedList") => {
+    const editor = editorRef.current,
+      sel = window.getSelection();
+    editor?.focus();
+    const range = sel?.rangeCount ? sel.getRangeAt(0) : null;
+    const heading =
+      inEditor("h1, h2, h3") ||
+      (range &&
+        [...(editor?.querySelectorAll("h1, h2, h3") ?? [])].some((h) => range.intersectsNode(h)));
+    if (heading) document.execCommand("formatBlock", false, "p");
+    exec(cmd);
+  };
+  const addTable = () => {
+    const [table] = insertBlock(tableHtml);
+    const first = table?.querySelector("th");
+    if (first) placeCaret(first);
+    update();
+  };
+  const addDivider = () => {
+    const [hr] = insertBlock("<hr>");
+    if (hr?.nextElementSibling) placeCaret(hr.nextElementSibling);
+    update();
+  };
+
+  // Opens a popover under its toolbar button (or under "More" when the button is in that menu).
+  const openPop = (kind: Popover, toolId?: string) => {
+    const bar = barRef.current,
+      card = bar?.closest(".editor-card") as HTMLElement | null;
+    const anchor =
+      (toolId && bar?.querySelector<HTMLElement>(`[data-tool="${toolId}"]`)) ||
+      bar?.querySelector<HTMLElement>(".tool-more");
+    const width = POPOVER_WIDTH[kind],
+      cardWidth = card?.clientWidth ?? 800;
+    const rightAligned = kind === "more" || !toolId || anchor?.classList.contains("tool-more");
+    const left = anchor
+      ? rightAligned
+        ? anchor.offsetLeft + anchor.offsetWidth - width
+        : anchor.offsetLeft
+      : 8;
+    setPop({
+      kind,
+      left: Math.max(8, Math.min(left, cardWidth - width - 8)),
+      top: bar ? bar.offsetTop + bar.offsetHeight + 6 : 58,
+    });
+  };
+  const togglePop = (kind: Popover, toolId?: string) => {
+    if (pop?.kind === kind) return setPop(null);
+    saveSelection();
+    openPop(kind, toolId);
+  };
+  const openLink = () => {
+    saveSelection();
+    const a = inEditor("a");
+    setUrl(a?.getAttribute("href") ?? "");
+    setEditingLink(!!a);
+    openPop("link", "link");
+  };
+  const openVideo = () => {
+    saveSelection();
+    setUrl("");
+    openPop("video", "video");
+  };
+  const closePop = () => {
+    const kind = pop?.kind;
+    setPop(null);
+    if (kind === "link" || kind === "video") restoreSelection();
+  };
+  const applyLink = (raw: string) => {
+    const href = cleanUrl(raw);
+    if (!href) return;
+    restoreSelection();
+    const existing = inEditor("a") as HTMLAnchorElement | null;
+    const sel = window.getSelection();
+    if (existing) existing.setAttribute("href", href);
+    else if (sel && !sel.isCollapsed) document.execCommand("createLink", false, href);
+    else
+      document.execCommand(
+        "insertHTML",
+        false,
+        `<a href="${href.replace(/"/g, "&quot;")}">${href.replace(/</g, "&lt;")}</a>`,
+      );
+    // Links open in a new tab.
+    editorRef.current?.querySelectorAll("a").forEach((a) => {
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+    });
+    setPop(null);
+    changed();
+    update();
+  };
+  const removeLink = () => {
+    restoreSelection();
+    const a = inEditor("a");
+    if (a) a.replaceWith(...a.childNodes);
+    setPop(null);
+    changed();
+    update();
+  };
+  const applyVideo = (raw: string) => {
+    const id = youTubeId(raw);
+    if (!id) return;
+    restoreSelection();
+    insertBlock(
+      `<div class="video-embed" contenteditable="false"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="YouTube video" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`,
+    );
+    setPop(null);
+    update();
+  };
+
+  // Table bar actions.
+  const tableAction = (action: "row" | "col" | "delRow" | "delCol" | "delTable") => {
+    const cell = inEditor("td, th") as HTMLTableCellElement | null,
+      table = cell?.closest("table");
+    if (!cell || !table) return;
+    const row = cell.parentElement as HTMLTableRowElement,
+      index = cell.cellIndex;
+    const emptyCell = (tag: string) => {
+      const c = document.createElement(tag);
+      c.appendChild(document.createElement("br"));
+      return c;
+    };
+    let focus: Node | null = cell;
+    if (action === "row") {
+      const tr = document.createElement("tr");
+      for (let i = 0; i < row.cells.length; i++) tr.appendChild(emptyCell("td"));
+      if (row.parentElement?.tagName === "THEAD") {
+        const body = table.tBodies[0] ?? table.appendChild(document.createElement("tbody"));
+        body.insertBefore(tr, body.firstChild);
+      } else row.after(tr);
+      focus = tr.cells[index] ?? tr.cells[0];
+    } else if (action === "col") {
+      [...table.rows].forEach((r) => {
+        const ref = r.cells[index];
+        const c = emptyCell(r.parentElement?.tagName === "THEAD" ? "th" : "td");
+        if (ref) ref.after(c);
+        else r.appendChild(c);
+        if (r === row) focus = c;
+      });
+    } else if (action === "delRow") {
+      const next = (row.nextElementSibling ?? row.previousElementSibling) as HTMLTableRowElement;
+      row.remove();
+      focus = next?.cells[index] ?? next?.cells[0] ?? table.rows[0]?.cells[0] ?? null;
+    } else if (action === "delCol") {
+      [...table.rows].forEach((r) => r.cells[index]?.remove());
+      focus = row.cells[index] ?? row.cells[index - 1] ?? null;
+    }
+    if (action === "delTable" || !table.rows.length || !table.rows[0].cells.length) {
+      focus = table.nextElementSibling ?? table.previousElementSibling;
+      table.remove();
+    }
+    if (focus) placeCaret(focus);
+    changed();
+    update();
+  };
+
+  const runTool = (id: ToolId) => {
+    if (readOnly) return;
+    if (id === "highlight") toggleHighlight();
+    else if (id === "colour") togglePop("colour", "colour");
+    else if (id === "symbols") togglePop("symbols", "symbols");
+    else if (id === "callout") togglePop("callout", "callout");
+    else if (id === "bullet") makeList("insertUnorderedList");
+    else if (id === "numbered") makeList("insertOrderedList");
+    else if (id === "strike") exec("strikeThrough");
+    else if (id === "quote") toggleQuote();
+    else if (id === "table") addTable();
+    else if (id === "divider") addDivider();
+    else if (id === "link") openLink();
+    else if (id === "video") openVideo();
+    else if (id === "left") exec("justifyLeft");
+    else if (id === "centre") exec("justifyCenter");
+    else if (id === "right") exec("justifyRight");
+    else if (id === "justify") exec("justifyFull");
+    else if (id === "clear") clearFormatting();
+    else exec(id);
+    // Tools that don't open their own popover close the "More" menu.
+    if (!opensPop(id) && pop?.kind === "more") setPop(null);
+  };
+
+  // Keyboard shortcuts (bold, italic, underline and undo are built into the browser).
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || readOnly) return;
+    const onKey = (e: KeyboardEvent) => {
+      // Tab / Shift+Tab indent and outdent (except in tables, where Tab keeps its usual job).
+      if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey && !inEditor("table")) {
+        e.preventDefault();
+        return runTool(e.shiftKey ? "outdent" : "indent");
+      }
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      let id: ToolId | null = null;
+      if (e.altKey && !e.shiftKey) {
+        if (e.code === "Digit0") return (e.preventDefault(), exec("formatBlock", "p"));
+        if (e.code === "Digit1") return (e.preventDefault(), exec("formatBlock", "h1"));
+        if (e.code === "Digit2") return (e.preventDefault(), exec("formatBlock", "h2"));
+        if (e.code === "Digit3") return (e.preventDefault(), exec("formatBlock", "h3"));
+        if (e.code === "KeyT") id = "table";
+        else if (e.code === "KeyR") id = "divider";
+      } else if (e.shiftKey && !e.altKey) {
+        if (e.code === "KeyH") id = "highlight";
+        else if (e.code === "Digit8") id = "bullet";
+        else if (e.code === "Digit7") id = "numbered";
+        else if (e.code === "KeyB") return (e.preventDefault(), saveSelection(), applyCallout("remember"));
+        else if (e.code === "KeyX") id = "strike";
+        else if (e.code === "Digit9") id = "quote";
+        else if (e.code === "KeyL") id = "left";
+        else if (e.code === "KeyE") id = "centre";
+        else if (e.code === "KeyR") id = "right";
+        else if (e.code === "KeyJ") id = "justify";
+        else if (e.code === "KeyZ") id = "redo";
+      } else if (!e.altKey) {
+        if (k === ".") id = "superscript";
+        else if (k === ",") id = "subscript";
+        else if (k === "k") id = "link";
+        else if (k === "y") id = "redo";
+        else if (k === "\\") id = "clear";
+      }
+      if (!id) return;
+      e.preventDefault();
+      runTool(id);
+    };
+    editor.addEventListener("keydown", onKey);
+    return () => editor.removeEventListener("keydown", onKey);
+  });
+
+  // Close the open popover on an outside click or Escape. Toolbar buttons toggle their own popover.
+  useEffect(() => {
+    if (!pop) return;
+    const close = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (popRef.current?.contains(t) || t.closest?.("[data-pop-anchor]")) return;
+      setPop(null);
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && closePop();
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", key);
+    };
+  }, [pop]);
+  useEffect(() => {
+    if (readOnly) setPop(null);
+  }, [readOnly]);
+
+  // Keep the toolbar on one line: shorten labels, then move more tools into "More", when it is too narrow.
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const fit = () => {
+      const needed = neededWidth.current;
+      if (bar.scrollWidth > bar.clientWidth + 1 && compact < OVERFLOW_STEPS) {
+        needed[compact] = bar.scrollWidth;
+        setCompact(compact + 1);
+      } else if (compact > 0 && bar.clientWidth >= (needed[compact - 1] ?? Infinity)) {
+        setCompact(compact - 1);
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [compact]);
+
+  const isActive = (id: ToolId) =>
+    id === "left" || id === "centre" || id === "right" || id === "justify"
+      ? !!selectionEl() && align === id
+      : id === "callout"
+        ? !!callout
+        : !!active[id];
+  const tip = (id: ToolId) =>
+    TOOLS[id].keys ? `${TOOLS[id].name} (${TOOLS[id].keys})` : TOOLS[id].name;
+
+  const tool = (id: ToolId, icon: React.ReactNode = TOOLS[id].icon) => (
     <button
+      key={id}
+      type="button"
+      data-tool={id}
+      data-pop-anchor={opensPop(id) ? "" : undefined}
       disabled={readOnly}
-      title={title}
-      className={active[cmd] ? "active" : ""}
+      title={tip(id)}
+      aria-label={TOOLS[id].name}
+      aria-pressed={opensPop(id) || id === "undo" || id === "redo" ? undefined : isActive(id)}
+      aria-haspopup={opensPop(id) ? "dialog" : undefined}
+      aria-expanded={opensPop(id) ? pop?.kind === (id === "colour" ? "colour" : id) : undefined}
+      className={isActive(id) || pop?.kind === id ? "active" : ""}
       onMouseDown={(e) => {
         e.preventDefault();
-        run(cmd);
+        runTool(id);
       }}
     >
-      {label}
+      {icon}
     </button>
   );
+  const hidden = new Set(OVERFLOW_ORDER.slice(0, compact));
+  const shortImage = compact > OVERFLOW_ORDER.length,
+    shortStyle = compact > OVERFLOW_ORDER.length + 1;
+  const moreTools = [...TOOL_GROUPS.flat().filter((id) => hidden.has(id)), ...MORE_TOOLS];
+  const styleName = BLOCK_STYLES.find((s) => s.tag === blockStyle)?.name ?? "Normal text";
+  const icon = (id: ToolId) =>
+    id === "colour" ? (
+      <span className="tool-colour">
+        A<span style={{ background: textColour || "#3a4256" }} />
+      </span>
+    ) : (
+      TOOLS[id].icon
+    );
   return (
-    <div className={`toolbar ${readOnly ? "is-readonly" : ""}`} onMouseUp={update}>
-      <button
-        disabled={readOnly}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          run("formatBlock", "h1");
-        }}
+    <>
+      <div
+        ref={barRef}
+        className={`toolbar ${readOnly ? "is-readonly" : ""}`}
+        role="toolbar"
+        aria-label="Formatting"
       >
-        H1
-      </button>
-      <button
-        disabled={readOnly}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          run("formatBlock", "h2");
-        }}
-      >
-        H2
-      </button>
-      <i />
-      {btn(<b>B</b>, "bold", "Bold")}
-      {btn(<em>I</em>, "italic", "Italic")}
-      {btn(<u>U</u>, "underline", "Underline")}
-      <i />
-      {btn("• List", "insertUnorderedList")}
-      {btn("1. List", "insertOrderedList")}
-      <i />
-      <button
-        disabled={readOnly}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          run("undo");
-        }}
-      >
-        ↶
-      </button>
-      <button
-        disabled={readOnly}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          run("redo");
-        }}
-      >
-        ↷
-      </button>
-      <button
-        disabled={readOnly}
-        className="tool-file"
-        onClick={insertImage}
-        title={
-          readOnly
-            ? "Insert image"
-            : "Insert image · Drag an image to move it · Click an image to resize or crop it"
-        }
-      >
-        <Icon name="image" size={15} /> Image
-      </button>
-    </div>
+        <button
+          type="button"
+          data-tool="style"
+          data-pop-anchor=""
+          className={`tool-style ${shortStyle ? "is-short" : ""} ${pop?.kind === "style" ? "active" : ""}`}
+          disabled={readOnly}
+          title="Text style (Ctrl+Alt+0–3)"
+          aria-label={`Text style: ${styleName}`}
+          aria-haspopup="menu"
+          aria-expanded={pop?.kind === "style"}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            togglePop("style", "style");
+          }}
+        >
+          <span>{shortStyle ? styleName.replace("Heading ", "H").replace(" text", "") : styleName}</span>
+          <Icon name="chevron" size={14} />
+        </button>
+        {TOOL_GROUPS.map((group, g) => {
+          const shown = group.filter((id) => !hidden.has(id));
+          return shown.length ? (
+            <Fragment key={g}>
+              <i />
+              {shown.map((id) => tool(id, icon(id)))}
+            </Fragment>
+          ) : null;
+        })}
+        <i />
+        <button
+          type="button"
+          disabled={readOnly}
+          className="tool-file"
+          onClick={insertImage}
+          aria-label="Insert image"
+          title={
+            readOnly
+              ? "Insert image"
+              : "Insert image · Drag an image to move it · Click an image to resize or crop it"
+          }
+        >
+          <Icon name="image" size={15} /> {!shortImage && "Image"}
+        </button>
+        <i />
+        {tool("undo")}
+        {tool("redo")}
+        <i />
+        <button
+          type="button"
+          data-pop-anchor=""
+          className={`tool-more ${pop?.kind === "more" ? "active" : ""}`}
+          disabled={readOnly}
+          title="More tools"
+          aria-label="More tools"
+          aria-haspopup="menu"
+          aria-expanded={pop?.kind === "more"}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            togglePop("more");
+          }}
+        >
+          <Icon name="more" size={16} />
+        </button>
+      </div>
+      {pop && (
+        <div
+          ref={popRef}
+          className={`tool-pop pop-${pop.kind}`}
+          style={{ left: pop.left, top: pop.top, width: POPOVER_WIDTH[pop.kind] }}
+          // Clicking a menu item must not move the cursor out of the lesson (text fields still focus).
+          onMouseDown={(e) => {
+            if (!(e.target as Element).closest("input")) e.preventDefault();
+          }}
+        >
+          {pop.kind === "style" && (
+            <div role="menu" aria-label="Text style">
+              {BLOCK_STYLES.map((s) => (
+                <button
+                  key={s.tag}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={blockStyle === s.tag}
+                  className={`style-option style-${s.tag} ${blockStyle === s.tag ? "active" : ""}`}
+                  onClick={() => setStyle(s.tag)}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {pop.kind === "colour" && (
+            <div className="colour-grid" role="menu" aria-label="Text colour">
+              {TEXT_COLOURS.map((c) => (
+                <button
+                  key={c.name}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={textColour === c.value}
+                  title={c.name}
+                  aria-label={c.name}
+                  className={textColour === c.value ? "active" : ""}
+                  onClick={() => applyColour(c.value)}
+                >
+                  <span style={{ background: c.value || "#3a4256" }}>
+                    {!c.value && <Icon name="close" size={12} />}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {pop.kind === "callout" && (
+            <div role="menu" aria-label="Callout box">
+              {CALLOUT_TYPES.map((t) => (
+                <button
+                  key={t.type}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={callout === t.type}
+                  className={`callout-option ${callout === t.type ? "active" : ""}`}
+                  title={
+                    callout === t.type
+                      ? `Remove the ${t.label} box`
+                      : callout
+                        ? `Change to a ${t.label} box`
+                        : `Add a ${t.label} box`
+                  }
+                  onClick={() => applyCallout(t.type)}
+                >
+                  <span className={`callout-swatch callout-swatch-${t.type}`} />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {pop.kind === "symbols" && (
+            <div className="symbol-grid" role="menu" aria-label="Maths symbols">
+              {MATHS_SYMBOLS.map((sym) => (
+                <button
+                  key={sym}
+                  type="button"
+                  role="menuitem"
+                  title={`Insert ${sym}`}
+                  onClick={() => insertSymbol(sym)}
+                >
+                  {sym}
+                </button>
+              ))}
+            </div>
+          )}
+          {pop.kind === "more" && (
+            <div role="menu" aria-label="More tools">
+              {moreTools.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="menuitem"
+                  title={tip(id)}
+                  className={`more-item ${isActive(id) ? "active" : ""}`}
+                  onClick={() => runTool(id)}
+                >
+                  {icon(id)}
+                  <span>{TOOLS[id].name}</span>
+                  {TOOLS[id].keys && <kbd>{TOOLS[id].keys}</kbd>}
+                </button>
+              ))}
+            </div>
+          )}
+          {(pop.kind === "link" || pop.kind === "video") && (
+            <form
+              className="url-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (pop.kind === "link") applyLink(url);
+                else applyVideo(url);
+              }}
+            >
+              <label htmlFor="tool-url">
+                {pop.kind === "link" ? "Link address" : "YouTube link"}
+              </label>
+              <div>
+                <input
+                  id="tool-url"
+                  autoFocus
+                  value={url}
+                  placeholder={
+                    pop.kind === "link" ? "https://example.com" : "https://youtu.be/…"
+                  }
+                  onChange={(e) => setUrl(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="button primary"
+                  disabled={pop.kind === "link" ? !cleanUrl(url) : !youTubeId(url)}
+                >
+                  {pop.kind === "video" ? "Insert" : editingLink ? "Update" : "Add link"}
+                </button>
+              </div>
+              {pop.kind === "link" && editingLink && (
+                <button type="button" className="link-remove" onClick={removeLink}>
+                  Remove link
+                </button>
+              )}
+              <small>
+                {pop.kind === "link"
+                  ? "Opens in a new tab"
+                  : url.trim() && !youTubeId(url)
+                    ? "Paste a YouTube video link, e.g. youtube.com/watch?v=…"
+                    : "Added below the paragraph your cursor is in"}
+              </small>
+            </form>
+          )}
+        </div>
+      )}
+      {tableBar && (
+        <div
+          className="table-bar"
+          style={{ top: tableBar.top, left: tableBar.left }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <button type="button" title="Add a row below" onClick={() => tableAction("row")}>
+            Add row
+          </button>
+          <button type="button" title="Add a column to the right" onClick={() => tableAction("col")}>
+            Add column
+          </button>
+          <i />
+          <button type="button" title="Delete this row" onClick={() => tableAction("delRow")}>
+            Delete row
+          </button>
+          <button type="button" title="Delete this column" onClick={() => tableAction("delCol")}>
+            Delete column
+          </button>
+          <button
+            type="button"
+            className="danger"
+            title="Delete the whole table"
+            onClick={() => tableAction("delTable")}
+          >
+            Delete table
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -2002,6 +3091,31 @@ function ConfirmationDialog({ title, text, confirmLabel, close, confirm, tone = 
 
 const MEDIA = "img, .image-placeholder";
 // Images are atomic blocks: no caret inside, so they can be grabbed and moved as a whole.
+// Headings are never list items: older content where a heading was turned into a list is repaired.
+const unlistHeadings = (root: HTMLElement) => {
+  // <li><h1>…</h1></li>: the heading moves out of the list.
+  root.querySelectorAll("li > :is(h1, h2, h3)").forEach((h) => {
+    const li = h.parentElement!,
+      list = li.parentElement!;
+    if (li.childNodes.length !== 1) return;
+    const items = [...list.children],
+      at = items.indexOf(li);
+    if (at === 0) list.before(h);
+    else if (at === items.length - 1) list.after(h);
+    else {
+      const rest = list.cloneNode(false) as HTMLElement;
+      rest.append(...items.slice(at + 1));
+      list.after(h, rest);
+    }
+    li.remove();
+    if (!list.children.length) list.remove();
+  });
+  // <h1><ul><li>…</li></ul></h1>: the heading keeps the text, the list goes.
+  root.querySelectorAll(":is(h1, h2, h3) > :is(ul, ol)").forEach((list) => {
+    const text = [...list.querySelectorAll("li")].map((li) => li.textContent).join(" ");
+    list.replaceWith(text);
+  });
+};
 const prepareMedia = (root: HTMLElement | null) =>
   root?.querySelectorAll<HTMLElement>(MEDIA).forEach((el) => {
     el.contentEditable = "false";
@@ -2523,6 +3637,7 @@ function EditorPage({
   useEffect(() => {
     if (editorRef.current) {
       editorRef.current.innerHTML = viewed.content;
+      unlistHeadings(editorRef.current);
       prepareMedia(editorRef.current);
     }
   }, [viewVersion]);

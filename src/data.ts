@@ -105,7 +105,7 @@ export const demoData = {
       title: 'Subpart 1 – Introduction to Powers',
       status: 'Published' as Status,
       versions: [
-        { number: 3, status: 'Published' as Status, date: '24 Nov', content: '<h1>Powers</h1><p><strong>Powers means…</strong> multiplying a number by itself a given number of times.</p><p>The base is the number being multiplied, while the exponent tells us how many times to use the base as a factor.</p><h2>Key idea</h2><p>For example, 2³ = 2 × 2 × 2 = 8. We read this as “two to the power of three”.</p>' },
+        { number: 3, status: 'Published' as Status, date: '24 Nov', content: '<h1>Powers</h1><p><strong>Powers means…</strong> multiplying a number by itself a given number of times.</p><p>The base is the number being multiplied, while the exponent tells us how many times to use the base as a factor.</p><h2>Key idea</h2><p>For example, 2<sup>3</sup> = 2 × 2 × 2 = 8. We read this as “two to the power of three”.</p>' },
         { number: 2, status: 'Draft' as Status, date: '22 Nov', content: '<h1>Powers</h1><p><strong>Powers means…</strong> repeated multiplication using the same factor.</p><p>We use a small raised number, called an exponent, to show how many factors there are.</p>' },
         { number: 1, status: 'Published' as Status, date: '20 Nov', content: '<h1>Introduction to Powers</h1><p>Powers are a short way to write repeated multiplication.</p>' },
       ],

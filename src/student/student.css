@@ -90,3 +90,26 @@ h1, h2, h3, p { margin: 0; }
 .sg-lesson-actions .sg-outline-btn{min-height:38px;padding:0 14px;font-size:13px}
 .sg-quiz-soon{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 14px;border:1px dashed #d3d8e6;border-radius:12px;font-size:13px;font-weight:700;color:#6a7287}
 }
+
+/* Lesson content formatting from the teacher editor */
+.sg-teacher-html h3{font-size:16px;font-weight:800;color:var(--ink);margin:14px 0 6px}
+.sg-teacher-html mark{background:#fff2a8;color:inherit;border-radius:2px;padding:0 1px}
+.sg-teacher-html :is(sup,sub){font-size:.75em;line-height:0;position:relative;vertical-align:baseline}
+.sg-teacher-html sup{top:-.5em}
+.sg-teacher-html sub{bottom:-.25em}
+.sg-teacher-html blockquote.callout{margin:14px 0;padding:10px 16px;background:#fff8dc;border-left:4px solid #f0c33c;border-radius:8px;color:#4a3f1c}
+.sg-teacher-html blockquote.callout p{margin:0}
+.sg-teacher-html blockquote.callout-tip{background:#e9f7ee;border-left-color:#2e9d5b;color:#1f4a30}
+.sg-teacher-html blockquote.callout-warning{background:#fdecec;border-left-color:#d93a35;color:#5c1f1d}
+.sg-teacher-html blockquote.callout-example{background:#eaf2fd;border-left-color:#2f6fd6;color:#1d3a66}
+.sg-teacher-html blockquote.quote{margin:14px 0;padding:4px 16px;border-left:4px solid #c9ced9;color:#5d6576;font-style:italic}
+.sg-teacher-html blockquote.quote p{margin:0}
+.sg-teacher-html table{width:100%;min-width:0;margin:14px 0;border-collapse:collapse;table-layout:fixed}
+.student-app .sg-teacher-html :is(th,td){display:table-cell;height:auto;min-height:0;border:1px solid #d5dae6;padding:8px 12px;font-size:inherit;line-height:1.5;color:inherit;text-align:left;vertical-align:top}
+.sg-teacher-html th{background:#f3f5fb;font-weight:700;color:var(--ink)}
+.sg-teacher-html .video-embed,.sg-teacher-html .video-embed iframe{width:100%;aspect-ratio:16/9}
+.sg-teacher-html .video-embed{margin:14px 0;border-radius:12px;overflow:hidden;background:#000}
+.sg-teacher-html .video-embed iframe{display:block;border:0}
+.sg-teacher-html hr{margin:18px 0;border:0;border-top:2px solid #e1e5ee}
+.sg-teacher-html a{color:#2f4bd1;text-decoration:underline;font-weight:600}
+.sg-teacher-html [style*="text-align: center"],.sg-teacher-html [style*="text-align:center"]{text-align:center}
