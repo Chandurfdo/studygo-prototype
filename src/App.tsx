@@ -124,6 +124,11 @@ const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
         <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
       </>
     ),
+    collapse: (
+      <>
+        <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+      </>
+    ),
     send: (
       <>
         <path d="m22 2-7 20-4-9-9-4Z" />
@@ -1396,8 +1401,6 @@ function TextBookPanel({
   choose,
   onUpload,
   hideHeading = false,
-  expandedOpen,
-  setExpandedOpen,
 }: {
   pdfs: RefPdf[];
   active: RefPdf | null;
@@ -1405,13 +1408,8 @@ function TextBookPanel({
   onUpload: () => void;
   /** Hide the "Reference" header row when the host shows its own (e.g. a tab bar). The expanded view keeps it. */
   hideHeading?: boolean;
-  /** Optional controlled expanded state, so the host can put the expand button elsewhere. */
-  expandedOpen?: boolean;
-  setExpandedOpen?: (open: boolean) => void;
 }) {
-  const [ownExpanded, setOwnExpanded] = useState(false),
-    expanded = expandedOpen ?? ownExpanded,
-    setExpanded = setExpandedOpen ?? setOwnExpanded;
+  const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState<"book" | "pdf">("book"),
     [picker, setPicker] = useState(false),
     pickerRef = useRef<HTMLDivElement>(null);
@@ -1563,9 +1561,6 @@ function AIAssistant({
   addQuestion,
   referencePdfs = [],
   onPdfsUploaded,
-  resizable = false,
-  width,
-  onWidthChange,
   hideHeading = false,
   templatesOpen,
   setTemplatesOpen,
@@ -1660,46 +1655,8 @@ function AIAssistant({
       ))}
     </div>
   );
-  const startResize = (e: React.PointerEvent) => {
-    if (!resizable || !expanded) return;
-    e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = width;
-    const maxWidth = Math.max(320, Math.min(720, window.innerWidth - 520));
-    const move = (event: PointerEvent) =>
-      onWidthChange(Math.min(maxWidth, Math.max(320, startWidth + startX - event.clientX)));
-    const stop = () => {
-      document.body.classList.remove("assistant-resizing");
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-    };
-    document.body.classList.add("assistant-resizing");
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-  };
-  const resizeWithKeyboard = (e: React.KeyboardEvent) => {
-    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-    e.preventDefault();
-    onWidthChange(Math.min(720, Math.max(320, width + (e.key === "ArrowLeft" ? 20 : -20))));
-  };
   return (
-    <section
-      className={`side-panel ai-panel ${expanded ? (resizable ? "ai-inline-expanded" : "ai-expanded") : ""}`}
-    >
-      {resizable && expanded && (
-        <div
-          className="ai-resize-handle"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize AI Assistant"
-          aria-valuemin={320}
-          aria-valuemax={720}
-          aria-valuenow={Math.round(width)}
-          tabIndex={0}
-          onPointerDown={startResize}
-          onKeyDown={resizeWithKeyboard}
-        />
-      )}
+    <section className={`side-panel ai-panel ${expanded ? "ai-expanded" : ""}`}>
       {/* When hidden, the host renders these tools itself (e.g. in its tab bar); expanded view always shows them. */}
       {(!hideHeading || expanded) && (
         <div className="panel-heading">
@@ -2352,14 +2309,10 @@ function EditorPage({
     [publish, setPublish] = useState(false),
     [pdf, setPdf] = useState({ name: "", url: "" }),
     [refPdfs, setRefPdfs] = useState<RefPdf[]>([]),
-    [expanded, setExpanded] = useState(false),
+    // Expanding only widens the side panel in place; both tabs stay available.
+    [panelWide, setPanelWide] = useState(false),
     [sideTab, setSideTab] = useState<"ai" | "ref">("ai"),
-    [templatesOpen, setTemplatesOpen] = useState(false),
-    [refExpanded, setRefExpanded] = useState(false),
-    [assistantWidth, setAssistantWidth] = useState(() => {
-      const saved = Number(window.localStorage.getItem("study-go-assistant-width"));
-      return saved >= 320 && saved <= 720 ? saved : 520;
-    });
+    [templatesOpen, setTemplatesOpen] = useState(false);
   // The "Subpart N – " prefix stays in the saved title but isn't shown in the editable field.
   const titlePrefix = title.match(/^Subpart \d+ – /)?.[0] ?? "";
   // The newest published version is the one students see.
@@ -2378,9 +2331,6 @@ function EditorPage({
   useEffect(() => {
     if (readOnly) setMedia(null);
   }, [readOnly]);
-  useEffect(() => {
-    window.localStorage.setItem("study-go-assistant-width", String(Math.round(assistantWidth)));
-  }, [assistantWidth]);
   const updateSubpart = (status: Status, forcedContent?: string) => {
     const html = forcedContent ?? editorRef.current?.innerHTML ?? content;
     const newVersion = {
@@ -2507,15 +2457,8 @@ function EditorPage({
           {!readOnly && <span aria-hidden="true">✎</span>}
         </label>
       </InnerHeader>
-      <main
-        className={`editor-page ${expanded ? "assistant-open" : ""}`}
-        style={
-          expanded
-            ? ({ "--assistant-width": `${assistantWidth}px` } as React.CSSProperties)
-            : undefined
-        }
-      >
-        <div className={`editor-columns ${expanded ? "assistant-expanded" : ""}`}>
+      <main className="editor-page">
+        <div className={`editor-columns ${panelWide ? "panel-wide" : ""}`}>
           <div className="editor-main">
             <section className="editor-card">
               {readOnly && (
@@ -2628,36 +2571,28 @@ function EditorPage({
                     <Icon name="book" size={14} /> Reference
                   </button>
                 </div>
-                {sideTab === "ref" && (
-                  <div className="panel-tools">
-                    <button
-                      onClick={() => setRefExpanded(true)}
-                      title="Expand"
-                      aria-label="Expand reference"
-                    >
-                      <Icon name="expand" />
-                    </button>
-                  </div>
-                )}
-                {sideTab === "ai" && (
-                  <div className="panel-tools">
-                    <button
-                      onClick={() => setTemplatesOpen(!templatesOpen)}
-                      title="Past templates"
-                      aria-label="Past templates"
-                      aria-expanded={templatesOpen}
-                    >
-                      <Icon name="clock" />
-                    </button>
-                    <button
-                      onClick={() => setExpanded(true)}
-                      title="Expand"
-                      aria-label="Expand AI Assistant"
-                    >
-                      <Icon name="expand" />
-                    </button>
-                  </div>
-                )}
+                <div className="panel-tools">
+                  <button
+                    onClick={() => {
+                      // Past templates belong to the AI Assistant, so open that tab first.
+                      setSideTab("ai");
+                      setTemplatesOpen(sideTab === "ai" ? !templatesOpen : true);
+                    }}
+                    title="Past templates"
+                    aria-label="Past templates"
+                    aria-expanded={templatesOpen}
+                  >
+                    <Icon name="clock" />
+                  </button>
+                  <button
+                    onClick={() => setPanelWide(!panelWide)}
+                    title={panelWide ? "Collapse panel" : "Expand panel"}
+                    aria-label={panelWide ? "Collapse panel" : "Expand panel"}
+                    aria-pressed={panelWide}
+                  >
+                    <Icon name={panelWide ? "collapse" : "expand"} />
+                  </button>
+                </div>
               </div>
               {/* Both panes stay mounted so chat history and the open PDF survive tab switches. */}
               <div
@@ -2665,20 +2600,17 @@ function EditorPage({
                 id="side-pane-ai"
                 role="tabpanel"
                 aria-labelledby="side-tab-ai"
-                hidden={sideTab !== "ai" && !expanded}
+                hidden={sideTab !== "ai"}
               >
                 <AIAssistant
-                  expanded={expanded}
-                  setExpanded={setExpanded}
+                  expanded={false}
+                  setExpanded={() => setPanelWide(true)}
                   insertContent={insert}
                   referencePdfs={refPdfs}
                   onPdfsUploaded={(items: RefPdf[]) => {
                     setRefPdfs((list) => [...list, ...items]);
-                    if (!expanded) setSideTab("ref");
+                    setSideTab("ref");
                   }}
-                  resizable
-                  width={assistantWidth}
-                  onWidthChange={setAssistantWidth}
                   hideHeading
                   templatesOpen={templatesOpen}
                   setTemplatesOpen={setTemplatesOpen}
@@ -2689,7 +2621,7 @@ function EditorPage({
                 id="side-pane-ref"
                 role="tabpanel"
                 aria-labelledby="side-tab-ref"
-                hidden={sideTab !== "ref" || expanded}
+                hidden={sideTab !== "ref"}
               >
                 <TextBookPanel
                   pdfs={refPdfs}
@@ -2697,8 +2629,6 @@ function EditorPage({
                   choose={setPdf}
                   onUpload={() => fileRef.current?.click()}
                   hideHeading
-                  expandedOpen={refExpanded}
-                  setExpandedOpen={setRefExpanded}
                 />
               </div>
             </div>

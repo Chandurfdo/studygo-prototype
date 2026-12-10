@@ -2990,85 +2990,6 @@ td:first-child {
   filter: grayscale(0.6);
 }
 
-/* Resizable, fixed AI workspace in the lesson editor. */
-.editor-page.assistant-open {
-  max-width: none;
-  margin: 0;
-  padding-left: 18px;
-  padding-right: calc(var(--assistant-width) + 18px);
-}
-.assistant-open .editor-columns.assistant-expanded {
-  display: block;
-}
-.assistant-open .editor-main {
-  width: 100%;
-}
-.assistant-open .editor-sidebar {
-  display: contents;
-}
-.assistant-open .editor-sidebar .textbook {
-  display: none;
-}
-.assistant-open .ai-inline-expanded {
-  position: fixed;
-  z-index: 80;
-  top: 124px;
-  right: 0;
-  bottom: 0;
-  width: var(--assistant-width);
-  height: auto !important;
-  border-radius: 14px 0 0 0;
-  box-shadow: -18px 0 42px #1b23471f;
-}
-.ai-resize-handle {
-  position: absolute;
-  z-index: 12;
-  left: -10px;
-  top: 64px;
-  bottom: 0;
-  width: 20px;
-  cursor: col-resize;
-  touch-action: none;
-  outline: none;
-}
-.ai-resize-handle:before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 3px;
-  background: #c9cfdd;
-  opacity: 0.65;
-  transition: 0.15s;
-}
-.ai-resize-handle:hover:before,
-.ai-resize-handle:focus-visible:before {
-  left: 6px;
-  width: 5px;
-  background: var(--primary);
-  opacity: 1;
-  box-shadow: 0 0 0 4px #3f5de71c;
-}
-.assistant-resizing,
-.assistant-resizing * {
-  cursor: col-resize !important;
-  user-select: none !important;
-}
-@media (max-width: 1000px) {
-  .editor-page.assistant-open {
-    padding-right: 18px;
-  }
-  .assistant-open .ai-inline-expanded {
-    left: 16px;
-    right: 16px;
-    width: auto;
-  }
-  .ai-resize-handle {
-    display: none;
-  }
-}
 /* AI assistant attachments */
 .ai-compose {
   position: relative;
@@ -3406,7 +3327,7 @@ td:first-child {
   display: none;
 }
 /* Not when expanded: the expanded AI workspace and Reference overlay keep their own frame. */
-.side-tab-pane > .side-panel:not(.ai-inline-expanded):not(.ref-expanded) {
+.side-tab-pane > .side-panel:not(.ref-expanded) {
   flex: 1;
   min-height: 0;
   height: auto;
@@ -3449,14 +3370,6 @@ td:first-child {
   font-size: 14px;
   min-height: 44px;
 }
-/* Expanded AI workspace: drop the tab chrome, keep only the floating assistant. */
-.assistant-open .side-tabs-panel,
-.assistant-open .side-tab-pane:not([hidden]) {
-  display: contents;
-}
-.assistant-open .side-tabs-bar {
-  display: none;
-}
 @media (max-width: 1000px) {
   .side-tabs-panel {
     grid-column: 1 / -1;
@@ -3497,9 +3410,6 @@ td:first-child {
     flex: 1;
     min-height: 0;
     overflow: auto;
-  }
-  .assistant-open .editor-main {
-    height: 100%;
   }
   .side-tabs-panel {
     flex: 1;
@@ -3648,5 +3558,32 @@ td:first-child {
     overscroll-behavior: contain;
     margin: 0 -38px;
     padding: 18px 38px 48px;
+  }
+}
+
+/* Lesson editor side panel: "expand" only widens it in place (both tabs stay). */
+@media (min-width: 1001px) {
+  .editor-columns {
+    display: flex;
+    gap: 17px;
+  }
+  .editor-main {
+    flex: 1;
+    min-width: 0;
+  }
+  .editor-sidebar {
+    flex: none;
+    width: clamp(400px, 30%, 480px);
+    /* Keep the editor usable even when the panel is wide. */
+    max-width: calc(100% - 420px);
+    transition: width 0.25s ease;
+  }
+  .editor-columns.panel-wide .editor-sidebar {
+    width: 58%;
+  }
+}
+@media (min-width: 1001px) and (prefers-reduced-motion: reduce) {
+  .editor-sidebar {
+    transition: none;
   }
 }
