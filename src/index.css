@@ -503,13 +503,7 @@ p {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin: -8px -38px 22px;
-  padding: 12px 38px;
-  position: sticky;
-  top: 111px;
-  z-index: 25;
-  background: #f5f6faeb;
-  backdrop-filter: blur(10px);
+  margin: 0 0 22px;
 }
 .lesson-filter {
   flex: 1;
@@ -3607,13 +3601,39 @@ button.term-chip:hover {
     flex: none;
     align-self: flex-start;
   }
+  /* Lessons area: title + toolbar stay put; only the card grid scrolls. */
   .subject-content {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  .subject-content > .section-title {
+    flex: none;
+  }
+  .subject-content > .lesson-tools {
+    flex: none;
+    position: relative;
+    z-index: 1;
+    margin: 0 -38px;
+    padding: 0 38px 16px;
+    border-bottom: 1px solid transparent;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .subject-content > .lesson-tools.is-scrolled {
+    border-bottom-color: var(--line);
+    box-shadow: 0 6px 12px -8px rgba(32, 38, 58, 0.18);
+  }
+  /* Side/bottom padding (offset by negative margins) so card shadows and the hover lift aren't clipped. */
+  .lesson-scroll {
+    flex: 1;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-  }
-  /* Pinned to the top of the lessons scroll area (not the page). */
-  .subject-content .lesson-tools {
-    top: 0;
+    margin: 0 -38px;
+    padding: 18px 38px 48px;
   }
 }

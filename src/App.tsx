@@ -930,7 +930,9 @@ function SubjectPage({
     [adding, setAdding] = useState(false),
     [deleting, setDeleting] = useState(false);
   const [filter, setFilter] = useState("By Name"),
-    [search, setSearch] = useState("");
+    [search, setSearch] = useState(""),
+    // Shows a divider under the toolbar once the lesson cards have scrolled.
+    [scrolled, setScrolled] = useState(false);
   const query = search.trim().toLowerCase();
   const visible = lessons[subjectId].filter(
     (l: Lesson) =>
@@ -986,7 +988,7 @@ function SubjectPage({
               </p>
             </div>
           </div>
-          <div className="lesson-tools">
+          <div className={`lesson-tools ${scrolled ? "is-scrolled" : ""}`}>
             <div className="search-filter lesson-filter">
               <div className="searchbox">
                 <Icon name="search" />
@@ -1032,20 +1034,25 @@ function SubjectPage({
               <Icon name="plus" /> Add lesson
             </button>
           </div>
-          {query && visible.length === 0 && (
-            <p className="filter-empty">No lessons match “{search.trim()}”.</p>
-          )}
-          <div className="lesson-grid">
-            {visible.map((l: Lesson) => (
-              <LessonCard
-                key={l.id}
-                lesson={l}
-                parts={lessonParts(subpartsByLesson[l.id])}
-                color={subject.color}
-                onLesson={() => openLesson(l)}
-                onProgress={() => openProgress(l)}
-              />
-            ))}
+          <div
+            className="lesson-scroll"
+            onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
+          >
+            {query && visible.length === 0 && (
+              <p className="filter-empty">No lessons match “{search.trim()}”.</p>
+            )}
+            <div className="lesson-grid">
+              {visible.map((l: Lesson) => (
+                <LessonCard
+                  key={l.id}
+                  lesson={l}
+                  parts={lessonParts(subpartsByLesson[l.id])}
+                  color={subject.color}
+                  onLesson={() => openLesson(l)}
+                  onProgress={() => openProgress(l)}
+                />
+              ))}
+            </div>
           </div>
         </section>
       </main>
