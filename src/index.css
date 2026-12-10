@@ -4189,14 +4189,16 @@ body.panel-resizing * {
 }
 .subj-card {
   position: relative;
-  height: 180px;
+  height: 150px;
   overflow: hidden;
   border: 0;
   border-radius: 24px;
   padding: 24px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: flex-start;
+  cursor: pointer;
   text-align: left;
   color: #fff;
   background: linear-gradient(135deg, var(--from) 0%, var(--from) 30%, var(--to) 100%);
@@ -4206,12 +4208,15 @@ body.panel-resizing * {
     box-shadow 0.2s ease;
 }
 .subj-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 16px 32px #1d2a5a33;
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px #1d2a5a30;
 }
 .subj-card:focus-visible {
   outline: 3px solid #1b2238;
   outline-offset: 3px;
+}
+.subj-card:focus-visible .subj-tile {
+  transform: rotate(11deg);
 }
 .subj-card h2 {
   margin: 0;
@@ -4230,23 +4235,6 @@ body.panel-resizing * {
   font-size: 13px;
   font-weight: 700;
   line-height: 1.3;
-}
-.subj-go {
-  margin-top: auto;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--ink);
-  display: grid;
-  place-items: center;
-  font-size: 19px;
-  font-weight: 700;
-  box-shadow: 0 4px 10px #0000001f;
-  transition: transform 0.2s ease;
-}
-.subj-card:hover .subj-go {
-  transform: translateX(3px);
 }
 /* Kept inside the card: the tilted corners stay clear of the edge. */
 .subj-tile {
@@ -4339,7 +4327,6 @@ body.panel-resizing * {
 }
 @media (prefers-reduced-motion: reduce) {
   .subj-card,
-  .subj-go,
   .subj-tile {
     transition: none;
   }

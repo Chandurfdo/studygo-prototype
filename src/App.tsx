@@ -610,9 +610,6 @@ function Dashboard({
               >
                 <h2>{s.name}</h2>
                 <span className="subj-count">{s.students} students</span>
-                <span className="subj-go" aria-hidden="true">
-                  →
-                </span>
                 <span className="subj-tile" aria-hidden="true">
                   {look?.icon ?? s.icon}
                 </span>
