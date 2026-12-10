@@ -72,4 +72,17 @@ h1, h2, h3, p { margin: 0; }
 .sg-reader-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 36px 28px}
 .sg-reader-next{background:var(--fill)}
 @media(max-width:680px){.sg-steps-bar{flex-direction:column;align-items:stretch;padding:16px}.sg-step-title{display:none}.sg-reader-body{padding:22px 18px 6px}.sg-reader-nav{padding:14px 18px 20px}}
+/* Wider layout: the shell and header share the same 1760px frame and side padding. */
+.sg-app-shell{max-width:1760px;padding-left:32px;padding-right:32px}
+.sg-topbar{padding:0 max(32px,calc((100vw - 1760px)/2 + 32px))}
+.sg-subject-grid,.sg-lesson-grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.sg-learn-layout,.sg-quiz-layout{grid-template-columns:minmax(0,1fr) minmax(360px,440px);align-items:stretch}
+/* Chat matches the height of the content beside it; its messages scroll inside.
+   flex-basis 0 keeps the messages from making the row taller. */
+.sg-chat{align-self:stretch;display:flex;flex-direction:column}
+.sg-chat-messages{height:auto;flex:1 1 0;min-height:300px}
+/* Readable line length for text; images and the step bar keep the full card width. */
+.sg-reader-body>h2,.sg-reader-body .sg-teacher-html>:is(p,h1,h2,h3,h4,ul,ol,blockquote):not(:has(img)){max-width:80ch}
+@media(max-width:1000px){.sg-app-shell{padding-left:24px;padding-right:24px}.sg-topbar{padding:0 24px}.sg-learn-layout,.sg-quiz-layout{grid-template-columns:1fr}}
+@media(max-width:680px){.sg-subject-grid,.sg-lesson-grid{grid-template-columns:1fr}}
 }
