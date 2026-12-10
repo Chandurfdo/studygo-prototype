@@ -29,4 +29,16 @@ h1, h2, h3, p { margin: 0; }
 .sg-student-toast{position:fixed;z-index:150;right:28px;bottom:28px;background:#20263a;color:#fff;border-radius:12px;padding:13px 17px;font-weight:700;font-size:13px;box-shadow:0 15px 35px #12172642}
 @media(max-width:1000px){.sg-subject-grid,.sg-lesson-grid{grid-template-columns:repeat(2,1fr)}.sg-learn-layout,.sg-quiz-layout{grid-template-columns:1fr}.sg-chat{position:static}.sg-question-content{grid-template-columns:1fr}.sg-hint-side{border-left:0;border-top:1px solid #eceef3;padding:18px 0 0}}
 @media(max-width:680px){.sg-app-shell{padding:25px 16px 70px}.sg-topbar{padding:0 16px}.sg-heading-row h1{font-size:34px}.sg-subject-grid,.sg-lesson-grid{grid-template-columns:1fr}.sg-section-top{align-items:flex-start;flex-direction:column;gap:14px}.sg-filters{width:100%;flex-direction:column}.sg-search-box{width:100%}.sg-heading-row{gap:12px}.sg-grade-badge{white-space:nowrap}.sg-choice-card{padding:18px}.sg-choice-icon{width:62px;height:62px}.sg-content-card{padding:20px}.sg-question-card{padding:18px}.sg-navigator{gap:7px}.sg-navigator button{width:36px;height:36px}.sg-results-card{align-items:flex-start;flex-direction:column;gap:15px}.sg-results-card>div:last-child{width:100%}.sg-quiz-status{align-items:flex-end;gap:10px}.sg-quiz-status>div{align-items:flex-start;flex-direction:column}.sg-question-top h2{font-size:17px}}
+
+/* Higher-contrast cards. --fill is the subject colour, darkened in StudentApp only as much as
+   needed for white icons on it to pass WCAG AA (4.5:1). */
+.sg-subject-card{border:1.5px solid #d3d8e6;box-shadow:0 10px 30px rgba(32,38,58,.10);outline:2px solid transparent;outline-offset:2px;transition:transform .2s,outline-color .2s,box-shadow .2s}
+.sg-subject-card:hover,.sg-subject-card:focus-visible{transform:translateY(-3px);border-color:#d3d8e6;outline:2px solid var(--fill,var(--accent));outline-offset:2px;box-shadow:0 14px 34px rgba(32,38,58,.14)}
+.sg-subject-icon{position:relative;overflow:hidden;background:var(--fill,var(--accent));color:#fff}
+.sg-subject-icon svg{position:relative;z-index:1}
+.sg-subject-icon:before{content:'';position:absolute;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.14);right:-40px;top:-55px}
+.sg-subject-icon:after{content:'';position:absolute;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.09);left:-25px;bottom:-35px}
+.sg-subject-title span{background:var(--fill,var(--accent));color:#fff}
+.sg-subject-card .sg-progress-track{background:#dfe3ec}
+.sg-lesson-card{border:1.5px solid #d3d8e6;box-shadow:0 10px 30px rgba(32,38,58,.10)}
 }

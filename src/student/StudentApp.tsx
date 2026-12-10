@@ -12,6 +12,18 @@ type ProgressState = {
 const emptyProgress: ProgressState = { answers: {}, hints: {} }
 const letter = (i: number) => String.fromCharCode(65 + i)
 
+// Darkens a subject colour just enough for white icons/text on it to reach WCAG AA (4.5:1).
+function readableFill(hex: string) {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const lum = (c: number[]) => {
+    const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  let scale = 1
+  while (scale > 0.4 && 1.05 / (lum(rgb.map((v) => v * scale)) + 0.05) < 4.5) scale -= 0.02
+  return `rgb(${rgb.map((v) => Math.round(v * scale)).join(', ')})`
+}
+
 function greeting() {
   const hour = new Date().getHours()
   return hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening'
@@ -220,7 +232,7 @@ export default function StudentApp({
             {listed.map((item) => {
               const value = subjectProgress(item)
               return (
-                <button key={item.id} className="sg-subject-card" onClick={() => goSubject(item.id)} style={{ '--accent': item.color, '--soft': item.softColor } as React.CSSProperties}>
+                <button key={item.id} className="sg-subject-card" onClick={() => goSubject(item.id)} style={{ '--accent': item.color, '--soft': item.softColor, '--fill': readableFill(item.color) } as React.CSSProperties}>
                   <div className="sg-subject-icon"><Icon name={item.id} size={42} /></div>
                   <div className="sg-subject-title"><h3>{item.shortName}</h3><span><Icon name="arrow" size={18} /></span></div>
                   <div className="sg-card-progress"><div><span>{item.lessons.length} lesson{item.lessons.length === 1 ? '' : 's'}</span><strong>{value}% complete</strong></div><ProgressBar value={value} color={item.color} compact /></div>
