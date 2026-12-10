@@ -526,22 +526,25 @@ function InnerHeader({
   );
 }
 
-function SubjectArt({ index, color }: { index: number; color: string }) {
-  return (
-    <div
-      className={`subject-art art-${index}`}
-      style={{ "--accent": color } as React.CSSProperties}
-    >
-      <div className="art-orbit" />
-      <div className="art-card">
-        {index === 0 ? "x²" : index === 1 ? "H₂O" : index === 2 ? "⚙" : "{ }"}
-      </div>
-      <div className="art-dot one" />
-      <div className="art-dot two" />
-      <div className="art-line" />
-    </div>
-  );
-}
+// Subjects page card look: gradient (darker behind the text, lighter behind the icon) and icon tile.
+const SUBJECT_CARD_STYLE: Record<string, { from: string; to: string; ink: string; icon: string }> = {
+  maths: { from: "#3452d8", to: "#93a9f8", ink: "#2a44b8", icon: "x²" },
+  science: { from: "#1b8551", to: "#7ad6a6", ink: "#17703f", icon: "H₂O" },
+  technology: { from: "", to: "", ink: "", icon: "⚙" },
+  it: { from: "", to: "", ink: "", icon: "{ }" },
+};
+// Faint maths/science shapes scattered behind the Subjects page.
+const DASHBOARD_SHAPES = [
+  { t: "π", x: 6, y: 14, r: -12, s: 54 },
+  { t: "√", x: 90, y: 10, r: 10, s: 60 },
+  { t: "x²", x: 82, y: 46, r: -8, s: 46 },
+  { t: "△", x: 4, y: 58, r: 14, s: 52 },
+  { t: "⚛", x: 93, y: 82, r: 0, s: 58 },
+  { t: "∑", x: 14, y: 88, r: 8, s: 50 },
+  { t: "H₂O", x: 48, y: 94, r: -6, s: 34 },
+  { t: "○", x: 66, y: 8, r: 0, s: 40 },
+  { t: "÷", x: 34, y: 4, r: 0, s: 38 },
+];
 
 function Dashboard({
   openSubject,
@@ -557,15 +560,24 @@ function Dashboard({
   const open = ["maths", "science"];
   const hour = new Date().getHours(),
     greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const active = demoData.subjects.filter((s) => open.includes(s.id)),
+    soon = demoData.subjects.filter((s) => !open.includes(s.id));
   return (
-    <>
-      <div className="crumbrow">
-        <button className="back" onClick={changeGrade}>
-          <Icon name="left" size={17} /> Back
-        </button>
-        <div className="breadcrumbs">
-          <strong>Grade {grade}</strong>
-        </div>
+    <div className="dash-wrap">
+      <div className="dash-shapes" aria-hidden="true">
+        {DASHBOARD_SHAPES.map((sh) => (
+          <span
+            key={sh.t}
+            style={{
+              left: `${sh.x}%`,
+              top: `${sh.y}%`,
+              fontSize: sh.s,
+              transform: `translate(-50%, -50%) rotate(${sh.r}deg)`,
+            }}
+          >
+            {sh.t}
+          </span>
+        ))}
       </div>
       <main className="page dashboard">
         <div className="dashboard-greeting">
@@ -579,32 +591,56 @@ function Dashboard({
             </button>
           </p>
         </div>
-        <div className="subject-grid">
-          {demoData.subjects.map((s, i) => (
-            <button
-              key={s.id}
-              className={`subject-card ${open.includes(s.id) ? "" : "locked"}`}
-              disabled={!open.includes(s.id)}
-              aria-label={open.includes(s.id) ? `Open ${s.fullName}` : `${s.fullName}, coming soon`}
-              onClick={() => openSubject(s.id)}
-            >
-              <div className="subject-card-top">
-                <div>
-                  <span>{s.students} students</span>
-                  <h2>{s.name}</h2>
-                </div>
-                {open.includes(s.id) ? (
-                  <span className="round-arrow">↗</span>
-                ) : (
-                  <span className="soon-pill">Coming soon</span>
-                )}
-              </div>
-              <SubjectArt index={i} color={s.color} />
-            </button>
-          ))}
+        <div className="subj-grid">
+          {active.map((s) => {
+            const look = SUBJECT_CARD_STYLE[s.id];
+            return (
+              <button
+                key={s.id}
+                className="subj-card"
+                style={
+                  {
+                    "--from": look?.from ?? s.color,
+                    "--to": look?.to ?? s.tint,
+                    "--ink": look?.ink ?? s.color,
+                  } as React.CSSProperties
+                }
+                aria-label={`Open ${s.fullName}`}
+                onClick={() => openSubject(s.id)}
+              >
+                <h2>{s.name}</h2>
+                <span className="subj-count">{s.students} students</span>
+                <span className="subj-go" aria-hidden="true">
+                  →
+                </span>
+                <span className="subj-tile" aria-hidden="true">
+                  {look?.icon ?? s.icon}
+                </span>
+              </button>
+            );
+          })}
         </div>
+        {soon.length > 0 && (
+          <section className="subj-soon-section" aria-label="Coming soon">
+            <h3>Coming soon</h3>
+            <div className="subj-soon-grid">
+              {soon.map((s) => (
+                <div key={s.id} className="subj-soon">
+                  <span className="subj-soon-tile" aria-hidden="true">
+                    {SUBJECT_CARD_STYLE[s.id]?.icon ?? s.icon}
+                  </span>
+                  <div>
+                    <strong>{s.name}</strong>
+                    <small>{s.students} students</small>
+                  </div>
+                  <span className="subj-soon-pill">Coming soon</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
-    </>
+    </div>
   );
 }
 
