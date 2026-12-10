@@ -3750,3 +3750,22 @@ body.panel-resizing * {
   font-weight: 800;
   padding: 6px 0 0;
 }
+
+/* AI Assistant: demo replies shown as lesson-ready content */
+.ai-answer {
+  margin-top: 6px;
+  background: #fff;
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+.ai-answer h2 {
+  margin: 0 0 4px;
+  font-size: 1.05em;
+}
+.ai-answer p {
+  margin: 0 0 4px;
+}
+.ai-answer ol {
+  margin: 0;
+  padding-left: 18px;
+}

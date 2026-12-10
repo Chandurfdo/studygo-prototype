@@ -1548,6 +1548,27 @@ type Attachment = {
   fromReference?: boolean;
 };
 type RefPdf = { name: string; url: string };
+// Demo AI replies for the lesson editor, picked by a keyword in the teacher's question.
+const demoReplies = {
+  example: {
+    text: "Here’s a short worked example you can use:",
+    html: "<h2>Worked example</h2><p><strong>Step 1:</strong> In 3⁴, the base is 3 and the exponent is 4.</p><p><strong>Step 2:</strong> Write it as repeated multiplication: 3 × 3 × 3 × 3.</p><p><strong>Step 3:</strong> Multiply: 3 × 3 = 9, 9 × 3 = 27, 27 × 3 = <strong>81</strong>. So 3⁴ = 81.</p>",
+  },
+  practice: {
+    text: "Here are 3 practice questions:",
+    html: "<h2>Practice questions</h2><ol><li>Write 5 × 5 × 5 as a power.</li><li>Find the value of 2⁵.</li><li>Which is bigger, 3² or 2³? Explain why.</li></ol>",
+  },
+  intro: {
+    text: "Here’s a short lesson intro:",
+    html: "<h2>Introduction to powers</h2><p>A power is a short way to write a number multiplied by itself. Instead of writing 2 × 2 × 2, we write 2³.</p><p>The big number is the <strong>base</strong> and the small raised number is the <strong>exponent</strong>. The exponent tells us how many times to use the base. In this lesson you’ll learn to read, write and work out powers.</p>",
+  },
+};
+const demoReplyFor = (question: string) => {
+  const q = question.toLowerCase();
+  if (q.includes("example")) return demoReplies.example;
+  if (q.includes("question") || q.includes("practice")) return demoReplies.practice;
+  return demoReplies.intro;
+};
 // One AI Assistant conversation, saved per lesson.
 type AIChat = { id: string; title: string; savedAt: string; messages: any[] };
 function AIAssistant({
@@ -1679,7 +1700,9 @@ function AIAssistant({
               text: `I can see ${images.length === 1 ? "your image" : `${images.length} images`}. I can describe ${images.length === 1 ? "it" : "them"}, suggest a caption, or build a question around ${images.length === 1 ? "it" : "them"}.`,
               images,
             }
-          : {
+          : mode === "content"
+            ? { kind: "answer", ...demoReplyFor(input) }
+            : {
               kind: "summary",
               text: input.toLowerCase().includes("summary")
                 ? "Powers express repeated multiplication. The base is multiplied by itself, and the exponent tells us how many factors to use."
@@ -1783,7 +1806,7 @@ function AIAssistant({
             <p>
               {mode === "quiz"
                 ? "Try “generate two questions”."
-                : "Ask for a summary, attach a file with +, or start from a template."}
+                : "Ask anything about this lesson, or start with a template below."}
             </p>
             {mode === "content" && (
               <div className="template-chips">
@@ -1813,6 +1836,14 @@ function AIAssistant({
                       {copied === i ? "Copied" : "Copy"}
                     </button>
                   </div>
+                </>
+              )}
+              {m.kind === "answer" && (
+                <>
+                  <div className="ai-answer" dangerouslySetInnerHTML={{ __html: m.html }} />
+                  {insertContent && (
+                    <button onClick={() => insertContent(m.html)}>Insert into lesson</button>
+                  )}
                 </>
               )}
               {m.kind === "summary" && insertContent && (
@@ -2543,20 +2574,26 @@ function EditorPage({
     setTimeout(() => {
       const editor = editorRef.current;
       if (!editor) return;
+      const tpl = document.createElement("template");
+      tpl.innerHTML = html;
+      const added = [...tpl.content.childNodes];
+      if (!added.length) return;
+      // A new lesson's "Start writing…" placeholder is replaced instead of kept.
+      const placeholder = [...editor.children].find((el) =>
+        /^Start writing your lesson content here(…|\.\.\.)$/.test(el.textContent?.trim() ?? ""),
+      );
       const range = caretRef.current;
       let block: Node | null = null;
-      if (range && editor.contains(range.endContainer)) {
+      if (placeholder) block = placeholder;
+      else if (range && editor.contains(range.endContainer)) {
         block =
           range.endContainer === editor
             ? (editor.childNodes[Math.max(0, range.endOffset - 1)] ?? null)
             : range.endContainer;
         while (block && block.parentNode !== editor) block = block.parentNode;
       }
-      const tpl = document.createElement("template");
-      tpl.innerHTML = html;
-      const added = [...tpl.content.childNodes];
-      if (!added.length) return;
       editor.insertBefore(tpl.content, block ? block.nextSibling : null);
+      placeholder?.remove();
       // Put the cursor after the new content so the next insert follows it.
       const after = document.createRange();
       after.setStartAfter(added[added.length - 1]);
