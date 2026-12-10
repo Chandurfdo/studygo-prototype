@@ -64,24 +64,24 @@ export const demoData = {
   } as Record<string, { topic: number; name: string }[]>,
   lessons: {
     maths: [
-      { id: 'powers', title: 'Powers', topic: 1, status: 'Published' as Status, hours: 6, color: '#34a874' },
-      { id: 'fractions', title: 'Fractions', topic: 2, status: 'Published' as Status, hours: 5, color: '#4f7cf0' },
-      { id: 'percentages', title: 'Percentages', topic: 3, status: 'Published' as Status, hours: 4, color: '#ef8838' },
-      { id: 'algebraic-expressions', title: 'Algebraic Expressions', topic: 4, status: 'Published' as Status, hours: 6, color: '#8b63e0' },
-      { id: 'equations', title: 'Equations', topic: 5, status: 'Draft' as Status, hours: 7, color: '#22a2a8' },
-      { id: 'angles', title: 'Angles', topic: 6, status: 'Draft' as Status, hours: 3, color: '#e0609e' },
+      { id: 'powers', title: 'Powers', topic: 1, hours: 6, color: '#34a874' },
+      { id: 'fractions', title: 'Fractions', topic: 2, hours: 5, color: '#4f7cf0' },
+      { id: 'percentages', title: 'Percentages', topic: 3, hours: 4, color: '#ef8838' },
+      { id: 'algebraic-expressions', title: 'Algebraic Expressions', topic: 4, hours: 6, color: '#8b63e0' },
+      { id: 'equations', title: 'Equations', topic: 5, hours: 7, color: '#22a2a8' },
+      { id: 'angles', title: 'Angles', topic: 6, hours: 3, color: '#e0609e' },
     ],
     science: [
-      { id: 'microorganisms', title: 'Importance of Microorganisms', topic: 1, status: 'Published' as Status, hours: 6, color: '#22a2a8' },
-      { id: 'properties-matter', title: 'Properties of Matter', topic: 4, status: 'Draft' as Status, hours: 5, color: '#ef8838' },
+      { id: 'microorganisms', title: 'Importance of Microorganisms', topic: 1, hours: 6, color: '#22a2a8' },
+      { id: 'properties-matter', title: 'Properties of Matter', topic: 4, hours: 5, color: '#ef8838' },
     ],
     technology: [
-      { id: 'design', title: 'Design Process', topic: 1, status: 'Published' as Status, hours: 5 },
-      { id: 'systems', title: 'Systems', topic: 2, status: 'Draft' as Status, hours: 4 },
+      { id: 'design', title: 'Design Process', topic: 1, hours: 5 },
+      { id: 'systems', title: 'Systems', topic: 2, hours: 4 },
     ],
     it: [
-      { id: 'computing', title: 'Computing Basics', topic: 1, status: 'Published' as Status, hours: 5 },
-      { id: 'networks', title: 'Networks', topic: 2, status: 'Draft' as Status, hours: 4 },
+      { id: 'computing', title: 'Computing Basics', topic: 1, hours: 5 },
+      { id: 'networks', title: 'Networks', topic: 2, hours: 4 },
     ],
   },
   students: [

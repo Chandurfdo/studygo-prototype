@@ -19,13 +19,19 @@ type Lesson = {
   id: string;
   title: string;
   topic: number;
-  status: Status;
   hours: number;
   color?: string;
 };
 type Question = (typeof demoData.questions)[number];
 // `questions` is the teacher's working copy; `published` is the copy students see
 // (null until the quiz is first published), like the published version of a subpart.
+// A lesson's status is worked out, not stored: it is Published as soon as one of its subparts
+// has a published version (the same rule the student portal uses to show a lesson).
+type LessonParts = { live: number; total: number; status: Status };
+const lessonParts = (subparts: { versions: { status: string }[] }[] = []): LessonParts => {
+  const live = subparts.filter((sp) => sp.versions.some((v) => v.status === "Published")).length;
+  return { live, total: subparts.length, status: live > 0 ? "Published" : "Draft" };
+};
 type Quiz = { status: Status; questions: Question[]; published: Question[] | null };
 const emptyQuiz = (): Quiz => ({ status: "Draft", questions: [], published: null });
 // Draft = never published; Published = working copy matches what students see;
@@ -713,11 +719,13 @@ function StudentsPanel({ count }: { count: number }) {
 
 function LessonCard({
   lesson,
+  parts,
   color,
   onLesson,
   onProgress,
 }: {
   lesson: Lesson;
+  parts: LessonParts;
   color: string;
   onLesson: () => void;
   onProgress: () => void;
@@ -738,7 +746,14 @@ function LessonCard({
           <small>LESSON {lesson.topic}</small>
           <h3>{lesson.title}</h3>
         </div>
-        <StatusBadge status={lesson.status} />
+        <div className="lesson-status">
+          <StatusBadge status={parts.status} />
+          {parts.status === "Published" && parts.live < parts.total && (
+            <small>
+              {parts.live} of {parts.total} parts live
+            </small>
+          )}
+        </div>
       </div>
       <div
         className="lesson-thumb"
@@ -900,6 +915,7 @@ function AddLessonModal({
 function SubjectPage({
   subjectId,
   lessons,
+  subpartsByLesson,
   setLessons,
   openLesson,
   openProgress,
@@ -930,7 +946,6 @@ function SubjectPage({
           id: `${subjectId}-${Date.now()}`,
           title: syl.name,
           topic,
-          status: "Draft",
           hours,
           color,
         },
@@ -1022,6 +1037,7 @@ function SubjectPage({
               <LessonCard
                 key={l.id}
                 lesson={l}
+                parts={lessonParts(subpartsByLesson[l.id])}
                 color={subject.color}
                 onLesson={() => openLesson(l)}
                 onProgress={() => openProgress(l)}
@@ -1041,6 +1057,7 @@ function SubjectPage({
       {deleting && (
         <DeleteLessonsModal
           lessons={lessons[subjectId]}
+          statusOf={(l: Lesson) => lessonParts(subpartsByLesson[l.id]).status}
           close={() => setDeleting(false)}
           remove={remove}
         />
@@ -1051,10 +1068,12 @@ function SubjectPage({
 
 function DeleteLessonsModal({
   lessons,
+  statusOf,
   close,
   remove,
 }: {
   lessons: Lesson[];
+  statusOf: (l: Lesson) => Status;
   close: () => void;
   remove: (ids: string[]) => void;
 }) {
@@ -1130,7 +1149,7 @@ function DeleteLessonsModal({
               />
               <span className="topic-number">{String(l.topic).padStart(2, "0")}</span>
               <strong>{l.title}</strong>
-              <StatusBadge status={l.status} />
+              <StatusBadge status={statusOf(l)} />
             </label>
           ))
         ) : (
@@ -3551,6 +3570,7 @@ export default function App() {
           <SubjectPage
             subjectId={subjectId}
             lessons={lessons}
+            subpartsByLesson={subpartsByLesson}
             setLessons={setLessons}
             openLesson={openLesson}
             openProgress={(l: Lesson) => {

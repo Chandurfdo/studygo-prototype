@@ -3551,3 +3551,19 @@ button.term-chip:hover {
   font-size: 13px;
   color: #6d7589;
 }
+
+/* Lesson card status: badge + "2 of 3 parts live" */
+.lesson-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+}
+.lesson-title .lesson-status small {
+  font-size: 11px;
+  letter-spacing: 0;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
