@@ -685,6 +685,7 @@ function GradesScreen({ user, openGrade }: { user: User; openGrade: (grade: numb
 }
 
 function StudentsPanel({ count }: { count: number }) {
+  const grade = useContext(GradeContext);
   return (
     <aside className="students-panel">
       <div className="panel-icon">
@@ -698,7 +699,7 @@ function StudentsPanel({ count }: { count: number }) {
             <span className={`avatar av-${i % 5}`}>{s.initials}</span>
             <div>
               <strong>{s.name}</strong>
-              <small>Grade 9</small>
+              <small>Grade {grade}</small>
             </div>
           </div>
         ))}
@@ -905,6 +906,7 @@ function SubjectPage({
   toast,
   goDashboard,
 }: any) {
+  const grade = useContext(GradeContext);
   const subject = demoData.subjects.find((s) => s.id === subjectId)!,
     [adding, setAdding] = useState(false),
     [deleting, setDeleting] = useState(false);
@@ -960,7 +962,10 @@ function SubjectPage({
             <div>
               <p className="eyebrow">COURSE CONTENT</p>
               <h1>{subject.fullName}</h1>
-              <p>{lessons[subjectId].length} lessons · Grade 9</p>
+              <p>
+                {lessons[subjectId].length} lesson{lessons[subjectId].length === 1 ? "" : "s"} ·
+                Grade {grade}
+              </p>
             </div>
           </div>
           <div className="lesson-tools">
@@ -3330,7 +3335,7 @@ const starterSubparts = (l: Lesson) =>
 
 // Everything teachers create is saved here, so it is still there after a refresh
 // and when a student logs in on the same device.
-const STORAGE_KEY = "studygo-data-v1";
+const STORAGE_KEY = "studygo-data-v2";
 type SavedData = {
   lessons: Record<string, Lesson[]>;
   subpartsByLesson: Record<string, any[]>;
@@ -3393,7 +3398,7 @@ export default function App() {
     [subpartId, setSubpartId] = useState("intro"),
     [lessons, setLessons] = useState<any>(() => saved?.lessons ?? demoData.lessons),
     [subpartsByLesson, setSubpartsByLesson] = useState<Record<string, any[]>>(
-      () => saved?.subpartsByLesson ?? { powers: demoData.subparts },
+      () => saved?.subpartsByLesson ?? { powers: demoData.subparts, ...demoData.lessonSubparts },
     ),
     [quizzesByLesson, setQuizzesByLesson] = useState<Record<string, Quiz>>(
       () =>
@@ -3403,6 +3408,12 @@ export default function App() {
             questions: demoData.questions,
             published: demoData.questions,
           },
+          ...Object.fromEntries(
+            Object.entries(demoData.lessonQuizzes).map(([id, questions]) => [
+              id,
+              { status: "Published" as Status, questions, published: questions },
+            ]),
+          ),
         },
     ),
     [toastMessage, setToastMessage] = useState("");

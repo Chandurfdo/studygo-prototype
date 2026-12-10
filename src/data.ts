@@ -13,6 +13,22 @@ export const lessonColors = [
   { name: 'Slate', value: '#64748b' },
 ]
 
+const demoQuestions = [
+  { id: 1, level: 1, text: 'What is 2³ written as repeated multiplication?', options: ['2 × 3', '2 × 2 × 2', '3 × 3'], correct: 1, hint: 'The exponent shows how many factors.', explanation: '2³ uses the base 2 three times.', attempted: 28, counts: [3, 24, 1] },
+  { id: 2, level: 1, text: 'In 5⁴, which number is the exponent?', options: ['5', '4', '20'], correct: 1, hint: 'Look for the raised number.', explanation: 'The small raised 4 is the exponent.', attempted: 26, counts: [2, 23, 1] },
+  { id: 3, level: 2, text: 'Which statement best explains why 3² equals 9?', options: ['3 + 3 = 6', '3 × 2 = 6', '3 × 3 = 9'], correct: 2, hint: 'A power means repeated multiplication.', explanation: 'The base 3 is multiplied by itself twice.', attempted: 24, counts: [1, 2, 21] },
+]
+
+// Small helpers for the demo subparts below.
+type DemoVersion = { number: number; status: Status; date: string; content: string }
+const v = (number: number, status: Status, date: string, content: string): DemoVersion => ({ number, status, date, content })
+const sp = (id: string, n: number, title: string, versions: DemoVersion[]) => ({
+  id,
+  title: `Subpart ${n} – ${title}`,
+  status: versions[0].status,
+  versions,
+})
+
 export const demoData = {
   subjects: [
     { id: 'maths', name: 'Maths', fullName: 'Mathematics', color: '#4466e8', tint: '#eef1ff', students: 32, icon: '∑' },
@@ -49,6 +65,11 @@ export const demoData = {
   lessons: {
     maths: [
       { id: 'powers', title: 'Powers', topic: 1, status: 'Published' as Status, hours: 6, color: '#34a874' },
+      { id: 'fractions', title: 'Fractions', topic: 2, status: 'Published' as Status, hours: 5, color: '#4f7cf0' },
+      { id: 'percentages', title: 'Percentages', topic: 3, status: 'Published' as Status, hours: 4, color: '#ef8838' },
+      { id: 'algebraic-expressions', title: 'Algebraic Expressions', topic: 4, status: 'Published' as Status, hours: 6, color: '#8b63e0' },
+      { id: 'equations', title: 'Equations', topic: 5, status: 'Draft' as Status, hours: 7, color: '#22a2a8' },
+      { id: 'angles', title: 'Angles', topic: 6, status: 'Draft' as Status, hours: 3, color: '#e0609e' },
     ],
     science: [
       { id: 'microorganisms', title: 'Importance of Microorganisms', topic: 1, status: 'Published' as Status, hours: 6, color: '#22a2a8' },
@@ -89,11 +110,79 @@ export const demoData = {
     { id: 'laws', title: 'Subpart 2 – Laws of Indices', status: 'Draft' as Status, versions: [{ number: 2, status: 'Draft' as Status, date: '23 Nov', content: '<h1>Laws of Indices</h1><p>When multiplying powers with the same base, add the indices.</p>' }, { number: 1, status: 'Published' as Status, date: '21 Nov', content: '<h1>Laws of Indices</h1><p>Explore the rules that make calculations with powers simpler.</p>' }] },
     { id: 'negative', title: 'Subpart 3 – Zero and Negative Powers', status: 'Published' as Status, versions: [{ number: 1, status: 'Published' as Status, date: '24 Nov', content: '<h1>Zero and Negative Powers</h1><p>Any non-zero number raised to power zero equals one.</p>' }] },
   ],
-  questions: [
-    { id: 1, level: 1, text: 'What is 2³ written as repeated multiplication?', options: ['2 × 3', '2 × 2 × 2', '3 × 3'], correct: 1, hint: 'The exponent shows how many factors.', explanation: '2³ uses the base 2 three times.', attempted: 28, counts: [3, 24, 1] },
-    { id: 2, level: 1, text: 'In 5⁴, which number is the exponent?', options: ['5', '4', '20'], correct: 1, hint: 'Look for the raised number.', explanation: 'The small raised 4 is the exponent.', attempted: 26, counts: [2, 23, 1] },
-    { id: 3, level: 2, text: 'Which statement best explains why 3² equals 9?', options: ['3 + 3 = 6', '3 × 2 = 6', '3 × 3 = 9'], correct: 2, hint: 'A power means repeated multiplication.', explanation: 'The base 3 is multiplied by itself twice.', attempted: 24, counts: [1, 2, 21] },
-  ],
+  questions: demoQuestions,
+  // Subparts for the extra Maths lessons (Powers uses `subparts` above).
+  // Equations has one published part; Angles is all draft, so students don't see it yet.
+  lessonSubparts: {
+    fractions: [
+      sp('fractions-1', 1, 'Equivalent and Simplified Fractions', [
+        v(2, 'Published', '2 Dec', '<h1>Equivalent and Simplified Fractions</h1><p>A fraction shows parts of a whole. The <strong>numerator</strong> (top) counts the parts we have, and the <strong>denominator</strong> (bottom) shows how many equal parts make the whole.</p><p><strong>Equivalent fractions</strong> have the same value. Multiply or divide the numerator and denominator by the same non-zero number: 1/2 = 2/4 = 3/6.</p><p>A fraction is in its <strong>simplest form</strong> when the numerator and denominator have no common factor other than 1.</p><h2>Worked example</h2><p>Simplify 18/24. The highest common factor of 18 and 24 is 6. 18 ÷ 6 = 3 and 24 ÷ 6 = 4, so 18/24 = <strong>3/4</strong>.</p>'),
+        v(1, 'Draft', '28 Nov', '<h1>Equivalent Fractions</h1><p>Equivalent fractions have the same value, such as 1/2 and 2/4.</p>'),
+      ]),
+      sp('fractions-2', 2, 'Adding and Subtracting Fractions', [
+        v(1, 'Published', '4 Dec', '<h1>Adding and Subtracting Fractions</h1><p>To add or subtract fractions, the denominators must be the same.</p><p>If they are different, rewrite both fractions using the <strong>lowest common multiple</strong> (LCM) of the denominators. Then add or subtract the numerators only, and simplify the answer if you can.</p><h2>Worked example</h2><p>Work out 2/3 + 1/4. The LCM of 3 and 4 is 12. 2/3 = 8/12 and 1/4 = 3/12, so 8/12 + 3/12 = <strong>11/12</strong>.</p>'),
+      ]),
+      sp('fractions-3', 3, 'Multiplying and Dividing Fractions', [
+        v(1, 'Draft', '6 Dec', '<h1>Multiplying and Dividing Fractions</h1><p>To multiply fractions, multiply the numerators together and the denominators together.</p><p>To divide by a fraction, multiply by its <strong>reciprocal</strong> (turn the second fraction upside down).</p><h2>Worked example</h2><p>3/4 ÷ 1/2 = 3/4 × 2/1 = 6/4 = <strong>3/2</strong> (or 1½).</p>'),
+      ]),
+    ],
+    percentages: [
+      sp('percentages-1', 1, 'Percentages, Fractions and Decimals', [
+        v(1, 'Published', '27 Nov', '<h1>Percentages, Fractions and Decimals</h1><p>“Per cent” means “out of 100”. So 35% means 35 out of 100, or 35/100.</p><p>To change a percentage to a decimal, divide by 100: 35% = 0.35. To change a fraction to a percentage, multiply by 100: 3/4 × 100 = 75%.</p><h2>Worked example</h2><p>Write 2/5 as a percentage. 2/5 × 100 = 200/5 = <strong>40%</strong>.</p>'),
+      ]),
+      sp('percentages-2', 2, 'Finding a Percentage of an Amount', [
+        v(2, 'Published', '3 Dec', '<h1>Finding a Percentage of an Amount</h1><p>To find a percentage of an amount, change the percentage to a fraction or a decimal and multiply.</p><p>A quick mental method: find 10% by dividing by 10, then build up the percentage you need.</p><h2>Worked example</h2><p>Find 15% of Rs. 800. 10% of 800 = 80 and 5% of 800 = 40. So 15% = 80 + 40 = <strong>Rs. 120</strong>.</p>'),
+        v(1, 'Published', '27 Nov', '<h1>Finding a Percentage of an Amount</h1><p>Change the percentage to a decimal and multiply: 15% of 800 = 0.15 × 800 = 120.</p>'),
+      ]),
+      sp('percentages-3', 3, 'Percentage Increase and Decrease', [
+        v(1, 'Draft', '7 Dec', '<h1>Percentage Increase and Decrease</h1><p>To increase an amount by a percentage, find that percentage of the amount and add it. To decrease, find it and subtract it.</p><h2>Worked example</h2><p>A bag costs Rs. 2,000 and the price drops by 20%. 20% of 2,000 = 400, so the new price is 2,000 − 400 = <strong>Rs. 1,600</strong>.</p>'),
+      ]),
+    ],
+    'algebraic-expressions': [
+      sp('algebra-1', 1, 'Terms, Variables and Coefficients', [
+        v(1, 'Published', '30 Nov', '<h1>Terms, Variables and Coefficients</h1><p>In algebra, a letter such as x stands for an unknown number. It is called a <strong>variable</strong>.</p><p>An <strong>expression</strong> is made of terms joined by + or −, for example 3x + 5. The number in front of a variable is its <strong>coefficient</strong> (here 3), and a number on its own is a <strong>constant</strong> (here 5).</p><h2>Worked example</h2><p>In 4a − 7b + 2, the terms are 4a, −7b and 2. The coefficient of b is <strong>−7</strong>.</p>'),
+      ]),
+      sp('algebra-2', 2, 'Collecting Like Terms', [
+        v(1, 'Published', '5 Dec', '<h1>Collecting Like Terms</h1><p><strong>Like terms</strong> have exactly the same variable part, such as 3x and 5x. Only like terms can be added or subtracted.</p><p>Collect each kind of term separately. Constants are collected together too.</p><h2>Worked example</h2><p>Simplify 5x + 3y − 2x + y. The x terms: 5x − 2x = 3x. The y terms: 3y + y = 4y. Answer: <strong>3x + 4y</strong>.</p>'),
+      ]),
+      sp('algebra-3', 3, 'Expanding Brackets', [
+        v(1, 'Draft', '8 Dec', '<h1>Expanding Brackets</h1><p>To expand a bracket, multiply every term inside the bracket by the term outside it.</p><h2>Worked example</h2><p>3(2x − 4) = 3 × 2x − 3 × 4 = <strong>6x − 12</strong>.</p>'),
+      ]),
+    ],
+    equations: [
+      sp('equations-1', 1, 'What Is an Equation?', [
+        v(1, 'Published', '1 Dec', '<h1>What Is an Equation?</h1><p>An <strong>equation</strong> says that two expressions are equal, for example x + 5 = 12. Solving it means finding the value of the variable that makes it true.</p><p>Keep the equation balanced: whatever you do to one side, do the same to the other side.</p><h2>Worked example</h2><p>Solve x + 5 = 12. Subtract 5 from both sides: x = 12 − 5, so <strong>x = 7</strong>. Check: 7 + 5 = 12 ✓</p>'),
+      ]),
+      sp('equations-2', 2, 'Solving Two-Step Equations', [
+        v(1, 'Draft', '6 Dec', '<h1>Solving Two-Step Equations</h1><p>Some equations need two steps. Undo any addition or subtraction first, then undo the multiplication or division.</p><h2>Worked example</h2><p>Solve 3x − 4 = 11. Add 4 to both sides: 3x = 15. Divide both sides by 3: <strong>x = 5</strong>. Check: 3 × 5 − 4 = 11 ✓</p>'),
+      ]),
+    ],
+    angles: [
+      sp('angles-1', 1, 'Types of Angles', [
+        v(1, 'Draft', '5 Dec', '<h1>Types of Angles</h1><p>An angle measures an amount of turn, in degrees (°).</p><p>An <strong>acute</strong> angle is less than 90°, a <strong>right</strong> angle is exactly 90°, an <strong>obtuse</strong> angle is between 90° and 180°, and a <strong>reflex</strong> angle is between 180° and 360°.</p><h2>Worked example</h2><p>An angle of 135° is between 90° and 180°, so it is <strong>obtuse</strong>.</p>'),
+      ]),
+      sp('angles-2', 2, 'Angles on a Line and at a Point', [
+        v(1, 'Draft', '8 Dec', '<h1>Angles on a Line and at a Point</h1><p>Angles on a straight line add up to 180°. Angles around a point add up to 360°.</p><p>When two straight lines cross, the <strong>vertically opposite</strong> angles are equal.</p><h2>Worked example</h2><p>Two angles on a straight line are 65° and x. So x = 180° − 65° = <strong>115°</strong>.</p>'),
+      ]),
+    ],
+  } as Record<string, ReturnType<typeof sp>[]>,
+  // Published quizzes for two of the extra Maths lessons.
+  lessonQuizzes: {
+    fractions: [
+      { id: 201, level: 1, text: 'In the fraction 3/8, what is the denominator?', options: ['3', '8', '11'], correct: 1, hint: 'The denominator is the bottom number.', explanation: 'The denominator 8 shows the whole is split into 8 equal parts.', attempted: 22, counts: [4, 17, 1] },
+      { id: 202, level: 1, text: 'Which fraction is equivalent to 1/2?', options: ['2/3', '3/6', '2/5'], correct: 1, hint: 'Multiply the top and bottom by the same number.', explanation: '1/2 = (1 × 3)/(2 × 3) = 3/6.', attempted: 22, counts: [3, 18, 1] },
+      { id: 203, level: 2, text: 'Why is 4/6 not in its simplest form?', options: ['4 and 6 share the factor 2', '6 is bigger than 4', 'Because 4 is even'], correct: 0, hint: 'Look for a number that divides both 4 and 6.', explanation: '4 and 6 are both divisible by 2, so 4/6 simplifies to 2/3.', attempted: 20, counts: [15, 3, 2] },
+      { id: 204, level: 3, text: 'What is 1/3 + 1/6?', options: ['2/9', '1/2', '2/6'], correct: 1, hint: 'Use 6 as the common denominator.', explanation: '1/3 = 2/6, so 2/6 + 1/6 = 3/6 = 1/2.', attempted: 19, counts: [5, 12, 2] },
+      { id: 205, level: 3, text: 'What is 2/5 × 3/4?', options: ['3/10', '5/9', '8/15'], correct: 0, hint: 'Multiply top × top and bottom × bottom, then simplify.', explanation: '2 × 3 = 6 and 5 × 4 = 20, so the answer is 6/20 = 3/10.', attempted: 18, counts: [11, 5, 2] },
+    ],
+    percentages: [
+      { id: 301, level: 1, text: 'What does “per cent” mean?', options: ['Out of 10', 'Out of 100', 'Out of 1000'], correct: 1, hint: 'Think of “cent” as in century.', explanation: 'Per cent means “out of 100”, so 30% = 30/100.', attempted: 25, counts: [2, 22, 1] },
+      { id: 302, level: 1, text: 'What is 0.25 as a percentage?', options: ['2.5%', '25%', '250%'], correct: 1, hint: 'Multiply the decimal by 100.', explanation: '0.25 × 100 = 25, so 0.25 = 25%.', attempted: 24, counts: [3, 20, 1] },
+      { id: 303, level: 2, text: 'Which percentage is the same as 3/4?', options: ['34%', '75%', '43%'], correct: 1, hint: 'Multiply 3/4 by 100.', explanation: '3/4 × 100 = 75, so 3/4 = 75%.', attempted: 23, counts: [3, 19, 1] },
+      { id: 304, level: 3, text: 'What is 20% of 150?', options: ['30', '20', '75'], correct: 0, hint: '10% of 150 is 15.', explanation: '10% of 150 = 15, so 20% = 2 × 15 = 30.', attempted: 21, counts: [16, 3, 2] },
+      { id: 305, level: 3, text: 'A Rs. 500 shirt is reduced by 10%. What is the new price?', options: ['Rs. 490', 'Rs. 450', 'Rs. 400'], correct: 1, hint: 'Find 10% of 500, then subtract it.', explanation: '10% of 500 = 50, and 500 − 50 = Rs. 450.', attempted: 20, counts: [4, 14, 2] },
+    ],
+  } as Record<string, (typeof demoQuestions)[number][]>,
   bloomLevels: ['Remember', 'Understand', 'Apply', 'Analyse', 'Evaluate', 'Create'],
   contentTemplates: [
     { name: 'Lesson introduction template', content: '<h2>Lesson introduction</h2><p>Today we will explore a new mathematical idea, connect it to what we already know, and practise it together.</p>' },
