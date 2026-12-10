@@ -113,3 +113,10 @@ h1, h2, h3, p { margin: 0; }
 .sg-teacher-html hr{margin:18px 0;border:0;border-top:2px solid #e1e5ee}
 .sg-teacher-html a{color:#2f4bd1;text-decoration:underline;font-weight:600}
 .sg-teacher-html [style*="text-align: center"],.sg-teacher-html [style*="text-align:center"]{text-align:center}
+
+/* Subject cards: gradient block with a tilted white icon tile (like the teacher Subjects page) */
+.sg-subject-card .sg-subject-icon{height:150px;display:grid;place-items:center;background:linear-gradient(135deg,var(--from,var(--fill)) 0%,var(--to,var(--accent)) 100%)}
+.sg-subject-tile{width:72px;height:72px;border-radius:18px;background:#fff;color:var(--ink,var(--fill));display:grid;place-items:center;font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1;transform:rotate(6deg);box-shadow:0 10px 22px rgba(15,26,74,.22);transition:transform .2s ease}
+.sg-subject-card:hover .sg-subject-tile,.sg-subject-card:focus-visible .sg-subject-tile{transform:rotate(10deg)}
+.sg-subject-no-lessons{font-size:13px;font-weight:600;color:#6b7387}
+@media (prefers-reduced-motion:reduce){.sg-subject-tile{transition:none}}

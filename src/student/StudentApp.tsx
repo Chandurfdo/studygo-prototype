@@ -15,6 +15,14 @@ const emptyProgress: ProgressState = { answers: {}, hints: {} }
 const letter = (i: number) => String.fromCharCode(65 + i)
 
 // Darkens a subject colour just enough for white icons/text on it to reach WCAG AA (4.5:1).
+// Subject card look, matching the teacher Subjects page: gradient block and icon tile.
+const SUBJECT_TILES: Record<string, { from: string; to: string; ink: string; icon: string }> = {
+  maths: { from: '#3452d8', to: '#93a9f8', ink: '#2a44b8', icon: 'x²' },
+  science: { from: '#1b8551', to: '#7ad6a6', ink: '#17703f', icon: 'H₂O' },
+  technology: { from: '#b85d12', to: '#f3b77a', ink: '#9a4d0e', icon: '⚙' },
+  it: { from: '#6a3fc0', to: '#c2a8f0', ink: '#5a34a6', icon: '{ }' },
+}
+
 function readableFill(hex: string) {
   const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   const lum = (c: number[]) => {
@@ -258,11 +266,16 @@ export default function StudentApp({
           <div className="sg-subject-grid">
             {listed.map((item) => {
               const value = subjectProgress(item)
+              const tile = SUBJECT_TILES[item.id] ?? { from: readableFill(item.color), to: item.color, ink: readableFill(item.color), icon: item.shortName.charAt(0) }
               return (
-                <button key={item.id} className="sg-subject-card" onClick={() => goSubject(item.id)} style={{ '--accent': item.color, '--soft': item.softColor, '--fill': readableFill(item.color) } as React.CSSProperties}>
-                  <div className="sg-subject-icon"><span className="sg-thumb-number" aria-hidden="true">{item.shortName.charAt(0)}</span></div>
+                <button key={item.id} className="sg-subject-card" onClick={() => goSubject(item.id)} style={{ '--accent': item.color, '--soft': item.softColor, '--fill': readableFill(item.color), '--from': tile.from, '--to': tile.to, '--ink': tile.ink } as React.CSSProperties}>
+                  <div className="sg-subject-icon"><span className="sg-subject-tile" aria-hidden="true">{tile.icon}</span></div>
                   <div className="sg-subject-title"><h3>{item.shortName}</h3><span><Icon name="arrow" size={18} /></span></div>
-                  <div className="sg-card-progress"><div><span>{item.lessons.length} lesson{item.lessons.length === 1 ? '' : 's'}</span><strong>{value}% complete</strong></div><ProgressBar value={value} color={item.color} compact /></div>
+                  {item.lessons.length ? (
+                    <div className="sg-card-progress"><div><span>{item.lessons.length} lesson{item.lessons.length === 1 ? '' : 's'}</span><strong>{value}% complete</strong></div><ProgressBar value={value} color={item.color} compact /></div>
+                  ) : (
+                    <div className="sg-card-progress sg-subject-no-lessons">No lessons yet</div>
+                  )}
                 </button>
               )
             })}
@@ -288,7 +301,7 @@ export default function StudentApp({
           </div>
         </section>
         {!lessons.length ? (
-          <div className="sg-empty-state">Your teacher hasn't published any {subject.shortName} lessons yet. Check back soon!</div>
+          <div className="sg-empty-state">Your teacher hasn't published lessons here yet. Check back soon.</div>
         ) : (
           <div className="sg-lesson-grid">
             {listed.map(({ value, index }) => {
