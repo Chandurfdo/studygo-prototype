@@ -925,7 +925,6 @@ function SubjectPage({
   toast,
   goDashboard,
 }: any) {
-  const grade = useContext(GradeContext);
   const subject = demoData.subjects.find((s) => s.id === subjectId)!,
     [adding, setAdding] = useState(false),
     [deleting, setDeleting] = useState(false);
@@ -978,16 +977,9 @@ function SubjectPage({
       <main className="subject-layout">
         <StudentsPanel count={subject.students} />
         <section className="subject-content">
-          <div className="section-title">
-            <div>
-              <p className="eyebrow">COURSE CONTENT</p>
-              <h1>{subject.fullName}</h1>
-              <p>
-                {lessons[subjectId].length} lesson{lessons[subjectId].length === 1 ? "" : "s"} ·
-                Grade {grade}
-              </p>
-            </div>
-          </div>
+          <h1 className="lessons-heading">
+            Lessons <span>({lessons[subjectId].length})</span>
+          </h1>
           <div className={`lesson-tools ${scrolled ? "is-scrolled" : ""}`}>
             <div className="search-filter lesson-filter">
               <div className="searchbox">

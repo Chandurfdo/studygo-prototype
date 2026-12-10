@@ -443,7 +443,7 @@ p {
   margin-left: 5px;
 }
 .subject-content {
-  padding: 35px 38px 70px;
+  padding: 18px 38px 70px;
   min-width: 0;
 }
 .section-title {
@@ -498,6 +498,19 @@ p {
   display: grid;
   grid-template-columns: repeat(3, minmax(220px, 1fr));
   gap: 18px;
+}
+/* "Lessons (6)" heading above the toolbar */
+.lessons-heading {
+  margin: 0 0 14px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.lessons-heading span {
+  color: var(--muted);
+  font-weight: 500;
 }
 .lesson-tools {
   display: flex;
@@ -3609,7 +3622,7 @@ button.term-chip:hover {
     overflow: hidden;
     padding-bottom: 0;
   }
-  .subject-content > .section-title {
+  .subject-content > .lessons-heading {
     flex: none;
   }
   .subject-content > .lesson-tools {
