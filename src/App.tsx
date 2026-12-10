@@ -1292,6 +1292,7 @@ function Toolbar({
     });
   const btn = (label: React.ReactNode, cmd: string, title?: string) => (
     <button
+      disabled={readOnly}
       title={title}
       className={active[cmd] ? "active" : ""}
       onMouseDown={(e) => {
@@ -1303,8 +1304,9 @@ function Toolbar({
     </button>
   );
   return (
-    <div className="toolbar" onMouseUp={update}>
+    <div className={`toolbar ${readOnly ? "is-readonly" : ""}`} onMouseUp={update}>
       <button
+        disabled={readOnly}
         onMouseDown={(e) => {
           e.preventDefault();
           run("formatBlock", "h1");
@@ -1313,6 +1315,7 @@ function Toolbar({
         H1
       </button>
       <button
+        disabled={readOnly}
         onMouseDown={(e) => {
           e.preventDefault();
           run("formatBlock", "h2");
@@ -1329,6 +1332,7 @@ function Toolbar({
       {btn("1. List", "insertOrderedList")}
       <i />
       <button
+        disabled={readOnly}
         onMouseDown={(e) => {
           e.preventDefault();
           run("undo");
@@ -1337,6 +1341,7 @@ function Toolbar({
         ↶
       </button>
       <button
+        disabled={readOnly}
         onMouseDown={(e) => {
           e.preventDefault();
           run("redo");
@@ -1345,6 +1350,7 @@ function Toolbar({
         ↷
       </button>
       <button
+        disabled={readOnly}
         className="tool-file"
         onClick={insertImage}
         title={
@@ -2467,25 +2473,28 @@ function EditorPage({
             : undefined
         }
       >
-        {readOnly && (
-          <div className="version-banner">
-            <div>
-              <strong>
-                You are viewing{" "}
-                {viewed.status === "Published" ? "an older published version" : "an older draft"}{" "}
-                from {versionWhen(viewed)}
-              </strong>
-              <span>This is a read-only snapshot.</span>
-            </div>
-            <div>
-              <button onClick={() => restore()}>Restore this version</button>
-              <button onClick={() => setViewVersion(latest.number)}>Back to latest</button>
-            </div>
-          </div>
-        )}
         <div className={`editor-columns ${expanded ? "assistant-expanded" : ""}`}>
           <div className="editor-main">
             <section className="editor-card">
+              {readOnly && (
+                <div className="readonly-bar">
+                  <span>
+                    <Icon name="clock" size={15} /> Viewing the {versionWhen(viewed)} version ·
+                    read-only
+                  </span>
+                  <div>
+                    <button
+                      className="button secondary"
+                      onClick={() => setViewVersion(latest.number)}
+                    >
+                      Back to latest
+                    </button>
+                    <button className="button primary" onClick={() => restore()}>
+                      Restore this version
+                    </button>
+                  </div>
+                </div>
+              )}
               <Toolbar
                 editorRef={editorRef}
                 readOnly={readOnly}
@@ -2523,29 +2532,33 @@ function EditorPage({
               />
               <div
                 ref={editorRef}
-                className="content-editor"
+                className={`content-editor ${readOnly ? "is-readonly" : ""}`}
                 contentEditable={!readOnly}
                 suppressContentEditableWarning
                 onInput={() => setDirty(true)}
               />
-              <div className="editor-actions">
-                <div>
-                  <StatusBadge status={dirty ? "Edited – unpublished changes" : latest.status} />
-                  <span>{dirty ? "Changes not saved yet" : "All changes saved"}</span>
+              {readOnly ? (
+                <div className="editor-actions readonly-note">
+                  <span>
+                    <Icon name="clock" size={15} /> Older version · Restore it to make changes
+                  </span>
                 </div>
-                <div>
-                  <button className="button secondary" disabled={readOnly} onClick={saveDraft}>
-                    Save as a Draft
-                  </button>
-                  <button
-                    className="button primary"
-                    disabled={readOnly}
-                    onClick={() => setPublish(true)}
-                  >
-                    Publish to Students
-                  </button>
+              ) : (
+                <div className="editor-actions">
+                  <div>
+                    <StatusBadge status={dirty ? "Edited – unpublished changes" : latest.status} />
+                    <span>{dirty ? "Changes not saved yet" : "All changes saved"}</span>
+                  </div>
+                  <div>
+                    <button className="button secondary" onClick={saveDraft}>
+                      Save as a Draft
+                    </button>
+                    <button className="button primary" onClick={() => setPublish(true)}>
+                      Publish to Students
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </section>
           </div>
           <aside className="editor-sidebar">
