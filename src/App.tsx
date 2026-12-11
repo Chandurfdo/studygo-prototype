@@ -4757,7 +4757,7 @@ const starterSubparts = (l: Lesson) =>
 
 // Everything teachers create is saved here, so it is still there after a refresh
 // and when a student logs in on the same device.
-const STORAGE_KEY = "studygo-data-v4";
+const STORAGE_KEY = "studygo-data-v5";
 type SavedData = {
   lessons: Record<string, Lesson[]>;
   subpartsByLesson: Record<string, any[]>;

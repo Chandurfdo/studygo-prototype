@@ -683,7 +683,7 @@ export default function StudentApp({
   const [screen, setScreen] = useState<Screen>('dashboard')
   const [subjectId, setSubjectId] = useState(catalog[0]?.id ?? '')
   const [lessonId, setLessonId] = useState('')
-  const storageKey = `studygo-student-progress-v3-${userName.toLowerCase()}`
+  const storageKey = `studygo-student-progress-v4-${userName.toLowerCase()}`
   const [progress, setProgress] = useState<ProgressState>(() => {
     try {
       const saved = localStorage.getItem(storageKey)
