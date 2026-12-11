@@ -566,8 +566,6 @@ function Dashboard({
   changeGrade: () => void;
 }) {
   const open = ["maths", "science"];
-  const hour = new Date().getHours(),
-    greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const active = demoData.subjects.filter((s) => open.includes(s.id)),
     soon = demoData.subjects.filter((s) => !open.includes(s.id));
   return (
@@ -588,16 +586,11 @@ function Dashboard({
         ))}
       </div>
       <main className="page dashboard">
-        <div className="dashboard-greeting">
-          <h1>
-            {greeting}, {name}
-          </h1>
-          <p>
-            Your subjects · Grade {grade}
-            <button className="change-grade" onClick={changeGrade}>
-              Change
-            </button>
-          </p>
+        <div className="dashboard-greeting dashboard-heading">
+          <h1>Grade {grade} subjects</h1>
+          <button className="change-grade" onClick={changeGrade}>
+            Change
+          </button>
         </div>
         <div className="subj-grid">
           {active.map((s) => {
@@ -871,16 +864,20 @@ function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
   );
 }
 
+const timeGreeting = () => {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+};
 const gradeTones = ["#4466e8", "#27a36a", "#ee8d31", "#8757d7", "#d4537e", "#1f9bb5"];
 function GradesScreen({ user, openGrade }: { user: User; openGrade: (grade: number) => void }) {
   return (
     <main className="page grades-page">
-      <div className="welcome-block">
-        <div>
-          <p className="eyebrow">{user.role.toUpperCase()} PORTAL</p>
-          <h1>Choose a grade</h1>
-          <p>Hi {user.name}, select a grade to see its subjects and lessons.</p>
-        </div>
+      {/* Same greeting style as the Subjects page heading. */}
+      <div className="dashboard-greeting">
+        <h1>
+          {timeGreeting()}, {user.name}
+        </h1>
+        <p>Choose a grade to continue</p>
       </div>
       <div className="grade-grid">
         {[6, 7, 8, 9, 10, 11].map((g, i) => (

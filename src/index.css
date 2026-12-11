@@ -4835,3 +4835,12 @@ body.panel-resizing * {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
+/* Subjects page: "Grade 8 subjects" with the Change link beside it */
+.dashboard-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.dashboard-heading h1 {
+  margin: 0;
+}
