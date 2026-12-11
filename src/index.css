@@ -4499,3 +4499,36 @@ body.panel-resizing * {
   font-size: 10px;
   color: #8d95a5;
 }
+
+/* Teacher pages share the header's side margins (48px, as .navbar / .crumbrow), using the full screen width. */
+:root {
+  --page-x: 48px;
+}
+.page,
+.page.narrow,
+.progress-page,
+.dash-wrap > .dashboard,
+.editor-page,
+.quiz-page {
+  max-width: none;
+  padding-left: var(--page-x);
+  padding-right: var(--page-x);
+}
+/* Subjects page: cards stay left-aligned under the logo, up to 1100px wide. */
+.subj-grid,
+.subj-soon-section {
+  max-width: 1100px;
+}
+/* Subject page: students panel (300px) starts under the logo; the lessons area fills the rest and its
+   card grid ends under the avatar (10px here + the lessons area's own 38px padding = 48px). */
+.subject-layout {
+  max-width: none;
+  margin: 0;
+  padding: 0 calc(var(--page-x) - 38px) 0 var(--page-x);
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+@media (min-width: 1001px) {
+  .lesson-grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+}
