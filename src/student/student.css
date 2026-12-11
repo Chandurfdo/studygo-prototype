@@ -81,8 +81,8 @@ h1, h2, h3, p { margin: 0; }
    flex-basis 0 keeps the messages from making the row taller. */
 .sg-chat{align-self:stretch;display:flex;flex-direction:column}
 .sg-chat-messages{height:auto;flex:1 1 0;min-height:300px}
-/* Readable line length for text; images and the step bar keep the full card width. */
-.sg-reader-body>h2,.sg-reader-body .sg-teacher-html>:is(p,h1,h2,h3,h4,ul,ol,blockquote):not(:has(img)){max-width:80ch}
+/* Readable line length for text (up to ~900px, left-aligned); images, tables, callouts and the step bar keep the full card width. */
+.sg-reader-body>h2,.sg-reader-body .sg-teacher-html>:is(p,h1,h2,h3,h4,ul,ol,blockquote:not(.callout)):not(:has(img)){max-width:900px}
 @media(max-width:1000px){.sg-app-shell{padding-left:24px;padding-right:24px}.sg-topbar{padding:0 24px}.sg-learn-layout,.sg-quiz-layout{grid-template-columns:1fr}}
 @media(max-width:680px){.sg-subject-grid,.sg-lesson-grid{grid-template-columns:1fr}}
 /* Lesson header actions: quiz shortcut on the reader, back-to-lesson on the quiz */
@@ -146,7 +146,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- Study Buddy on the lesson page ---------- */
 .sg-learn-flex{display:flex;align-items:flex-start;gap:0}
-.sg-learn-main{flex:1;min-width:0;max-width:860px;margin:0 auto}
+.sg-learn-main{flex:1;min-width:0;max-width:none;margin:0}
 .sg-learn-flex.sg-buddy-open .sg-learn-main{margin-right:12px}
 /* Panel: sticky, fits the screen (never grows with the lesson); only the messages scroll. */
 .sg-buddy{flex:none;width:var(--buddy-width,380px);min-width:300px;max-width:45%;position:sticky;top:16px;height:calc(100vh - 76px - 32px);display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(32,38,58,.08)}
@@ -185,7 +185,7 @@ h1, h2, h3, p { margin: 0; }
 .sg-buddy-input button:disabled{opacity:.5}
 .sg-buddy-input small{display:block;margin-top:6px;font-size:11.5px;color:#868da0}
 /* Drag handle on the panel's left edge */
-.sg-buddy-resizer{flex:none;align-self:stretch;width:12px;margin-right:-1px;display:flex;justify-content:center;cursor:col-resize;touch-action:none;outline:none}
+.sg-buddy-resizer{flex:none;align-self:stretch;width:12px;margin-right:0;display:flex;justify-content:center;cursor:col-resize;touch-action:none;outline:none}
 .sg-buddy-resizer span{position:sticky;top:calc(50vh - 60px);width:4px;height:48px;margin-top:40px;border-radius:4px;background:#d3d8e6;transition:background .15s,height .15s}
 .sg-buddy-resizer:hover span,.sg-buddy-resizer:focus-visible span,.sg-buddy-is-resizing .sg-buddy-resizer span{background:#6c4fd1;height:64px}
 /* Closed: round button at the bottom-right, label on hover */
