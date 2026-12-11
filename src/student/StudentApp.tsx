@@ -387,6 +387,12 @@ function QuizQuestionCard({
               <strong>Not answered</strong>
               <p className="sg-qfb-answer">The correct answer is {letter(q.correct)}: <MathText text={q.options[q.correct]} /></p>
               <p><MathText text={reason(q.correct)} /></p>
+              {others.length > 0 && (
+                <>
+                  <p className="sg-qfb-sub">Why the other options are wrong:</p>
+                  <ul>{others.map((i) => <li key={i}><b>{letter(i)}</b> <MathText text={reason(i)} /></li>)}</ul>
+                </>
+              )}
             </div>
           ) : null}
         </aside>
@@ -405,6 +411,7 @@ function QuizPage({
   onHint,
   onFinish,
   onBackToLesson,
+  onRetake,
 }: {
   lesson: StudentLesson
   answers: Record<number, SavedAnswer>
@@ -414,6 +421,7 @@ function QuizPage({
   onHint: (index: number) => void
   onFinish: (result: QuizResult) => void
   onBackToLesson: () => void
+  onRetake: () => void
 }) {
   const questions = lesson.questions
   const total = questions.length
@@ -422,6 +430,7 @@ function QuizPage({
   const [index, setIndex] = useState(firstOpen)
   const [reviewing, setReviewing] = useState(false)
   const startedAt = useRef(Date.now())
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'correct' | 'wrong' | 'none'>('all')
   const [practice, setPractice] = useState<{ order: number[]; at: number; picks: Record<number, number>; hints: Record<number, number>; focus: string } | null>(null)
   const finished = !!result
   const answeredCount = Object.keys(answers).length
@@ -497,25 +506,69 @@ function QuizPage({
             )
           })}
         </div>
-        {wrong.length > 0 && (
-          <>
-            <h3>Review</h3>
-            <ul className="sg-qreview">
-              {wrong.map((i) => (
-                <li key={i}>
-                  <button onClick={() => { setIndex(i); setReviewing(true); setView('quiz') }}>
-                    <span className={`sg-qreview-num ${bloomClass(questions[i])}`}>{i + 1}</span>
-                    <span><MathText text={questions[i].text} /></span>
-                    <small>{answers[i + 1] ? 'Wrong' : 'Not answered'}</small>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <h3>Review</h3>
+        {(() => {
+          // Every question in order, with its result; filter tabs above the list.
+          const status = (i: number) => (!answers[i + 1] ? 'none' : answers[i + 1].correct ? 'correct' : 'wrong')
+          const all = questions.map((_, i) => i)
+          const count = (f: string) => all.filter((i) => status(i) === f).length
+          const tabs = [
+            { id: 'all' as const, label: `All (${total})` },
+            { id: 'correct' as const, label: `Correct (${count('correct')})` },
+            { id: 'wrong' as const, label: `Wrong (${count('wrong')})` },
+            { id: 'none' as const, label: `Not answered (${count('none')})` },
+          ]
+          const shown = reviewFilter === 'all' ? all : all.filter((i) => status(i) === reviewFilter)
+          return (
+            <>
+              <div className="sg-qreview-tabs" role="tablist" aria-label="Filter questions">
+                {tabs.map((t) => (
+                  <button key={t.id} role="tab" aria-selected={reviewFilter === t.id} className={reviewFilter === t.id ? 'sg-active' : ''} onClick={() => setReviewFilter(t.id)}>{t.label}</button>
+                ))}
+              </div>
+              {shown.length ? (
+                <ul className="sg-qreview">
+                  {shown.map((i) => {
+                    const st = status(i), hints = hintCounts[i + 1] || 0
+                    return (
+                      <li key={i}>
+                        <button onClick={() => { setIndex(i); setReviewing(true); setView('quiz') }} aria-label={`Review question ${i + 1}`}>
+                          <span className={`sg-qreview-num ${bloomClass(questions[i])}`}>{i + 1}</span>
+                          <span className="sg-qreview-text"><MathText text={questions[i].text} /></span>
+                          <em className={`sg-bloom-tag ${bloomClass(questions[i])}`}>{bloomOf(questions[i])}</em>
+                          <span className="sg-qreview-status">
+                            {hints > 0 && <span className="sg-qreview-hints">{hints} hint{hints === 1 ? '' : 's'}</span>}
+                            {st === 'correct' && <b className="sg-qreview-ok">✓ Correct</b>}
+                            {st === 'wrong' && <b className="sg-qreview-bad">✗ Wrong · You chose {letter(answers[i + 1].selected)}</b>}
+                            {st === 'none' && <b className="sg-qreview-none">Not answered</b>}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="sg-qreview-empty">No questions here.</p>
+              )}
+            </>
+          )
+        })()}
         <div className="sg-qsummary-actions">
           <button className="sg-primary-btn" onClick={startPractice}>Practice more questions</button>
           <button className="sg-outline-btn" onClick={onBackToLesson}>Back to lesson</button>
+          <button
+            className="sg-outline-btn"
+            onClick={() => {
+              onRetake()
+              startedAt.current = Date.now()
+              setIndex(0)
+              setReviewing(false)
+              setReviewFilter('all')
+              setView('quiz')
+            }}
+          >
+            Retake quiz
+          </button>
         </div>
       </section>
     )
@@ -542,7 +595,7 @@ function QuizPage({
           onHint={() => setPractice({ ...practice, hints: { ...practice.hints, [practice.at]: Math.min(2, (practice.hints[practice.at] || 0) + 1) } })}
           prev={practice.at > 0 ? () => setPractice({ ...practice, at: practice.at - 1 }) : undefined}
           next={practice.at < practice.order.length - 1 ? () => setPractice({ ...practice, at: practice.at + 1 }) : undefined}
-          footer={<button className="sg-outline-btn" onClick={() => setView('summary')}>Back to results</button>}
+          footer={<button className="sg-outline-btn" onClick={() => setView('summary')}>Back to summary</button>}
         />
       </section>
     )
@@ -594,7 +647,7 @@ function QuizPage({
         }
         footer={
           reviewing || finished ? (
-            <button className="sg-primary-btn" onClick={() => { setReviewing(false); setView('summary') }}>Back to results</button>
+            <button className="sg-primary-btn" onClick={() => { setReviewing(false); setView('summary') }}>Back to summary</button>
           ) : (
             <>
               <span className="sg-qcount">{answeredCount} of {total} answered</span>
@@ -1049,6 +1102,19 @@ export default function StudentApp({
           onHint={addHint}
           onFinish={saveQuizResult}
           onBackToLesson={() => openContent()}
+          onRetake={() =>
+            // A fresh attempt: clear this quiz's answers, hints and saved result.
+            setProgress((c) => {
+              const results = { ...c.quizResults }
+              delete results[lesson.id]
+              return {
+                ...c,
+                answers: { ...c.answers, [lesson.id]: {} },
+                hintCounts: { ...c.hintCounts, [lesson.id]: {} },
+                quizResults: results,
+              }
+            })
+          }
         />
       </>
     )
