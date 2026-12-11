@@ -13,6 +13,7 @@ import mathsPattern from "./assets/maths-pattern.png";
 import sciencePattern from "./assets/science-pattern.png";
 import authPhoto from "./assets/auth-classroom.jpg";
 import StudentApp, { MathText } from "./student/StudentApp";
+import { useClickOutside } from "./useClickOutside";
 import { buildStudentCatalog } from "./student/catalog";
 
 type Screen =
@@ -418,7 +419,9 @@ function NavBar({
   switchToStudent: () => void;
   resetData: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false),
+    userRef = useRef<HTMLDivElement>(null);
+  useClickOutside(userRef, open, () => setOpen(false));
   return (
     <header className="navbar">
       <button className="brand" onClick={goHome}>
@@ -427,11 +430,16 @@ function NavBar({
         </span>
         <span>Study Go</span>
       </button>
-      <div className="navuser">
+      <div className="navuser" ref={userRef}>
         <span>
           Welcome, <strong>{user.name}</strong>
         </span>
-        <button className="avatar avatar-main" onClick={() => setOpen(!open)}>
+        <button
+          className="avatar avatar-main"
+          aria-label="Profile menu"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           {initials(user.name)}
         </button>
         {open && (
@@ -951,7 +959,10 @@ function LessonCard({
   onLesson: () => void;
   onProgress: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false),
+    triggerRef = useRef<HTMLButtonElement>(null),
+    menuRef = useRef<HTMLDivElement>(null);
+  useClickOutside([triggerRef, menuRef], open, () => setOpen(false));
   return (
     <article
       className="lesson-card"
@@ -987,8 +998,10 @@ function LessonCard({
       <div className="lesson-foot">
         <span>Updated 24 Nov</span>
         <button
+          ref={triggerRef}
           className="menu-trigger"
           aria-label="Lesson menu"
+          aria-expanded={open}
           onClick={(e) => {
             e.stopPropagation();
             setOpen(!open);
@@ -998,7 +1011,11 @@ function LessonCard({
         </button>
       </div>
       {open && (
-        <div className="dropdown lesson-menu" onClick={(e) => e.stopPropagation()}>
+        <div
+          ref={menuRef}
+          className="dropdown lesson-menu"
+          onClick={(e) => e.stopPropagation()}
+        >
           <button onClick={onProgress}>
             <Icon name="chart" /> Student Progress
           </button>
@@ -2178,21 +2195,10 @@ function Toolbar({
   });
 
   // Close the open popover on an outside click or Escape. Toolbar buttons toggle their own popover.
-  useEffect(() => {
-    if (!pop) return;
-    const close = (e: PointerEvent) => {
-      const t = e.target as Element;
-      if (popRef.current?.contains(t) || t.closest?.("[data-pop-anchor]")) return;
-      setPop(null);
-    };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && closePop();
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("keydown", key);
-    };
-  }, [pop]);
+  useClickOutside(popRef, !!pop, () => setPop(null), {
+    ignore: (t) => !!t.closest("[data-pop-anchor]"),
+    onEscape: closePop,
+  });
   useEffect(() => {
     if (readOnly) setPop(null);
   }, [readOnly]);
@@ -2539,13 +2545,7 @@ function TextBookPanel({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [expanded]);
-  useEffect(() => {
-    if (!picker) return;
-    const close = (e: PointerEvent) =>
-      !pickerRef.current?.contains(e.target as Node) && setPicker(false);
-    window.addEventListener("pointerdown", close);
-    return () => window.removeEventListener("pointerdown", close);
-  }, [picker]);
+  useClickOutside(pickerRef, picker, () => setPicker(false));
   const showing = tab === "pdf" && !!active;
   return (
     <>
@@ -2767,13 +2767,7 @@ function AIAssistant({
       /* clipboard blocked */
     }
   };
-  useEffect(() => {
-    if (!attachMenu) return;
-    const close = (e: PointerEvent) =>
-      !attachRef.current?.contains(e.target as Node) && setAttachMenu(false);
-    window.addEventListener("pointerdown", close);
-    return () => window.removeEventListener("pointerdown", close);
-  }, [attachMenu]);
+  useClickOutside(attachRef, attachMenu, () => setAttachMenu(false));
   // PDFs uploaded in chat are also added to the Reference panel (when one is available), so they're marked as reference items.
   const addFiles = async (files: FileList | null, kind: Attachment["kind"]) => {
     setAttachMenu(false);
@@ -3590,6 +3584,7 @@ function EditorPage({
     [content, setContent] = useState(latest.content),
     [viewVersion, setViewVersion] = useState(latest.number),
     [history, setHistory] = useState(false),
+    historyRef = useRef<HTMLDivElement>(null),
     [dirty, setDirty] = useState(false),
     [pendingLeave, setPendingLeave] = useState(false),
     [publish, setPublish] = useState(false),
@@ -3609,6 +3604,7 @@ function EditorPage({
     [pastChatsOpen, setPastChatsOpen] = useState(false);
   const columnsRef = useRef<HTMLDivElement>(null),
     sidebarRef = useRef<HTMLElement>(null);
+  useClickOutside(historyRef, history, () => setHistory(false));
   // Side panel: at least 320px and at most 65% of the page; the editor keeps at least 560px.
   const clampPanel = (w: number) => {
     const total = columnsRef.current?.clientWidth ?? window.innerWidth;
@@ -3774,7 +3770,7 @@ function EditorPage({
         goDashboard={goDashboard}
         goSubject={attemptBack}
         actions={
-          <div className="version-picker">
+          <div className="version-picker" ref={historyRef}>
             <button
               className="view-button"
               aria-haspopup="menu"
@@ -4109,10 +4105,12 @@ function Modal({ children, close, small = false }: any) {
 
 function QuestionCard({ question, number, update, remove, duplicate }: any) {
   const [menu, setMenu] = useState(false),
+    menuRef = useRef<HTMLDivElement>(null),
     [editing, setEditing] = useState(false),
     [preview, setPreview] = useState(false),
     [results, setResults] = useState(false),
     [form, setForm] = useState(question);
+  useClickOutside(menuRef, menu, () => setMenu(false));
   if (editing)
     return (
       <article className="question-card edit-question">
@@ -4226,7 +4224,7 @@ function QuestionCard({ question, number, update, remove, duplicate }: any) {
         <div className="question-main">
           <div className="question-head">
             <span className="card-label">QUESTION {number}</span>
-            <div>
+            <div ref={menuRef}>
               <button className="view-button" onClick={() => setMenu(!menu)}>
                 View <Icon name="chevron" size={15} />
               </button>

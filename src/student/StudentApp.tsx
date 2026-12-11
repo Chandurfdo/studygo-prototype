@@ -1,6 +1,7 @@
 import { FormEvent, Fragment, useEffect, useRef, useState } from 'react'
 import { StudentLesson, StudentQuestion, StudentSubject, stripHtml } from './catalog'
 import { BLOOM_LEVELS, Bloom } from '../data'
+import { useClickOutside } from '../useClickOutside'
 import './student.css'
 
 type Screen = 'dashboard' | 'subject' | 'content' | 'quiz'
@@ -693,6 +694,8 @@ export default function StudentApp({
     }
   })
   const [profileOpen, setProfileOpen] = useState(false)
+  const profileRef = useRef<HTMLDivElement>(null)
+  useClickOutside(profileRef, profileOpen, () => setProfileOpen(false))
   const [toast, setToast] = useState('')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('name')
@@ -865,7 +868,7 @@ export default function StudentApp({
   const header = (
     <header className="sg-topbar">
       <button className="sg-brand" onClick={() => setScreen('dashboard')}><span><Icon name="logo" /></span><strong>Study Go</strong></button>
-      <div className="sg-profile-wrap">
+      <div className="sg-profile-wrap" ref={profileRef}>
         <button className="sg-avatar" aria-label="Profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)}>{userName.slice(0, 1).toUpperCase()}</button>
         {profileOpen && (
           <div className="sg-profile-menu">
