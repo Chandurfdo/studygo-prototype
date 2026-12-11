@@ -97,6 +97,19 @@ export const demoData = {
     technology: [],
     it: [],
   } as Record<string, { topic: number; name: string }[]>,
+  // Prerequisites (demo): which syllabus topics a topic builds on, by topic number.
+  // Includes topics not added as lessons yet (e.g. Triangles).
+  prerequisites: {
+    maths: [
+      { topic: 1, name: 'Powers', needs: [] },
+      { topic: 2, name: 'Fractions', needs: [] },
+      { topic: 6, name: 'Angles', needs: [] },
+      { topic: 4, name: 'Algebraic Expressions', needs: [1] },
+      { topic: 3, name: 'Percentages', needs: [2] },
+      { topic: 7, name: 'Triangles', needs: [6] },
+      { topic: 5, name: 'Equations', needs: [4, 2] },
+    ],
+  } as Record<string, { topic: number; name: string; needs: number[] }[]>,
   lessons: {
     maths: [
       { id: 'powers', title: 'Powers', topic: 1, hours: 6, color: '#34a874' },

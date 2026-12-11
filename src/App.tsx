@@ -946,12 +946,14 @@ function StudentsPanel({ count }: { count: number }) {
 function LessonCard({
   lesson,
   parts,
+  buildsOn = "",
   color,
   onLesson,
   onProgress,
 }: {
   lesson: Lesson;
   parts: LessonParts;
+  buildsOn?: string;
   color: string;
   onLesson: () => void;
   onProgress: () => void;
@@ -974,6 +976,7 @@ function LessonCard({
         <div>
           <small>LESSON {lesson.topic}</small>
           <h3>{lesson.title}</h3>
+          {buildsOn && <p className="builds-on">Builds on: {buildsOn}</p>}
         </div>
         <div className="lesson-status">
           <StatusBadge status={parts.status} />
@@ -1025,11 +1028,13 @@ function LessonCard({
 function AddLessonModal({
   syllabus,
   existingTopics,
+  prerequisites = [],
   close,
   create,
 }: {
   syllabus: { topic: number; name: string }[];
   existingTopics: number[];
+  prerequisites?: Prerequisite[];
   close: () => void;
   create: (topic: number, hours: number, color: string) => void;
 }) {
@@ -1095,6 +1100,13 @@ function AddLessonModal({
           );
         })}
       </div>
+      {selected !== null && (
+        <PrerequisiteNote
+          topic={selected}
+          prerequisites={prerequisites}
+          existingTopics={existingTopics}
+        />
+      )}
       <div className="field hours-field">
         <label>2. Allocated hours</label>
         <div>
@@ -1147,6 +1159,31 @@ function AddLessonModal({
   );
 }
 
+type Prerequisite = { topic: number; name: string; needs: number[] };
+
+// One line under the chosen syllabus topic: what it builds on, or what should be taught first.
+function PrerequisiteNote({
+  topic,
+  prerequisites,
+  existingTopics,
+}: {
+  topic: number;
+  prerequisites: Prerequisite[];
+  existingTopics: number[];
+}) {
+  const needs = prerequisites.find((t) => t.topic === topic)?.needs ?? [];
+  if (!needs.length) return null;
+  const nameOf = (n: number) => prerequisites.find((t) => t.topic === n)?.name ?? `Topic ${n}`;
+  const missing = needs.filter((n) => !existingTopics.includes(n));
+  return (
+    <div className={`prereq-note ${missing.length ? "warn" : "ok"}`}>
+      {missing.length
+        ? `⚠ Teach first: ${missing.map((n) => `${nameOf(n)} (not added yet)`).join(", ")}`
+        : `✓ Builds on: ${needs.map(nameOf).join(", ")}`}
+    </div>
+  );
+}
+
 function SubjectPage({
   subjectId,
   lessons,
@@ -1160,6 +1197,15 @@ function SubjectPage({
   const subject = demoData.subjects.find((s) => s.id === subjectId)!,
     [adding, setAdding] = useState(false),
     [deleting, setDeleting] = useState(false);
+  const prerequisites: Prerequisite[] = demoData.prerequisites[subjectId] ?? [];
+  // "Builds on: …" for a lesson card; prerequisites not added to this subject are marked.
+  const buildsOn = (l: Lesson) =>
+    (prerequisites.find((t) => t.topic === l.topic)?.needs ?? [])
+      .map((n) => {
+        const name = prerequisites.find((t) => t.topic === n)?.name ?? `Topic ${n}`;
+        return lessons[subjectId].some((x: Lesson) => x.topic === n) ? name : `${name} (not added)`;
+      })
+      .join(", ");
   const [filter, setFilter] = useState("By Name"),
     [search, setSearch] = useState(""),
     // Shows a divider under the toolbar once the lesson cards have scrolled.
@@ -1245,6 +1291,7 @@ function SubjectPage({
                 <option>By Lesson Number</option>
               </select>
             </div>
+
             <button
               className="icon-button delete-trigger"
               title="Delete lessons"
@@ -1271,6 +1318,7 @@ function SubjectPage({
                   key={l.id}
                   lesson={l}
                   parts={lessonParts(subpartsByLesson[l.id])}
+                  buildsOn={buildsOn(l)}
                   color={subject.color}
                   onLesson={() => openLesson(l)}
                   onProgress={() => openProgress(l)}
@@ -1284,6 +1332,7 @@ function SubjectPage({
         <AddLessonModal
           syllabus={demoData.syllabus[subjectId] ?? []}
           existingTopics={lessons[subjectId].map((x: Lesson) => x.topic)}
+          prerequisites={prerequisites}
           close={() => setAdding(false)}
           create={create}
         />
