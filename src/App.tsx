@@ -2693,12 +2693,31 @@ const demoReplyFor = (question: string) => {
 };
 // One AI Assistant conversation, saved per lesson.
 type AIChat = { id: string; title: string; savedAt: string; messages: any[] };
+// Quiz builder AI: demo chips, and generated questions / hints per Bloom's level (1–6).
+const QUIZ_AI_CHIPS = ["Generate 2 questions", "Add hints", "Explain an answer"];
+const QUIZ_AI_QUESTIONS = [
+  ["What is the base in 5<sup>4</sup>?", "Write 3 × 3 × 3 × 3 in index form."],
+  ["Explain why 2<sup>3</sup> is not the same as 2 × 3.", "Describe what a negative exponent means."],
+  ["Simplify 3<sup>4</sup> × 3<sup>2</sup>.", "Evaluate 10<sup>−2</sup>."],
+  ["Which is larger, 2<sup>5</sup> or 5<sup>2</sup>? Explain how you know.", "Find the mistake: 4<sup>2</sup> × 4<sup>3</sup> = 4<sup>6</sup>."],
+  ["A student says (2<sup>3</sup>)<sup>2</sup> = 2<sup>5</sup>. Do you agree? Justify your answer.", "Is 0.5<sup>−1</sup> greater than 1? Justify your answer."],
+  ["Write two different powers that both equal 64.", "Create an expression using two laws of indices that simplifies to 2<sup>7</sup>."],
+];
+const QUIZ_AI_HINTS = [
+  "Find the big number and the small raised number first.",
+  "Write the power out as a multiplication before you decide.",
+  "Check the bases match, then use the law for the operation.",
+  "Work out both sides fully, then compare them.",
+  "Test the claim with the laws of indices step by step.",
+  "Start from the answer and work backwards using the laws.",
+];
+
 function AIAssistant({
   mode = "content",
   expanded,
   setExpanded,
   insertContent,
-  addQuestion,
+  quiz,
   referencePdfs = [],
   onPdfsUploaded,
   hideHeading = false,
@@ -2748,6 +2767,37 @@ function AIAssistant({
   };
   const showTemplate = (t: { name: string; content: string }) =>
     addMessages([{ kind: "template", text: "", name: t.name, html: t.content }], t.name);
+  // Quiz builder: demo replies for the selected Bloom's level (quiz.level).
+  const generateQuestions = (prompt: string) => ({
+    kind: "questions",
+    text: `Here are two ${quiz.levelName} questions aligned to the lesson outcomes.`,
+    questions: QUIZ_AI_QUESTIONS[quiz.level - 1],
+    prompt,
+  });
+  const runQuizChip = (chip: string) => {
+    const inLevel: Question[] = quiz.questions.filter((q: Question) => q.level === quiz.level),
+      where = `Level ${quiz.level} · ${quiz.levelName}`;
+    let reply: any;
+    if (chip === "Generate 2 questions") reply = generateQuestions(chip);
+    else if (!inLevel.length)
+      reply = { kind: "summary", text: `${where} has no questions yet. Generate or add some first.` };
+    else if (chip === "Add hints")
+      reply = {
+        kind: "hints",
+        text: `Suggested extra hints for the ${where} questions:`,
+        hints: inLevel.map((q) => ({ id: q.id, question: q.text, hint: QUIZ_AI_HINTS[quiz.level - 1] })),
+      };
+    else {
+      const q = inLevel[0];
+      reply = {
+        kind: "explain",
+        question: q.text,
+        answer: q.options[q.correct],
+        text: q.why?.[q.correct] || q.explanation,
+      };
+    }
+    addMessages([{ kind: "user", text: chip }, reply], chip);
+  };
   const copyTemplate = async (html: string, i: number) => {
     const box = document.createElement("div");
     box.innerHTML = html;
@@ -2804,7 +2854,7 @@ function AIAssistant({
       images = files.filter((f) => f.kind === "image"),
       isGen = mode === "quiz" && input.toLowerCase().includes("generate");
     const reply = isGen
-      ? { kind: "questions", text: "Here are two questions aligned to the lesson outcomes." }
+      ? generateQuestions(user)
       : pdfs.length
         ? {
             kind: "summary",
@@ -2921,9 +2971,18 @@ function AIAssistant({
             <strong>How can I help?</strong>
             <p>
               {mode === "quiz"
-                ? "Try “generate two questions”."
+                ? `Ask about this quiz, or start below. New questions go into Level ${quiz.level} · ${quiz.levelName}.`
                 : "Ask anything about this lesson, or start with a template below."}
             </p>
+            {mode === "quiz" && (
+              <div className="template-chips">
+                {QUIZ_AI_CHIPS.map((c) => (
+                  <button key={c} onClick={() => runQuizChip(c)}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
             {mode === "content" && (
               <div className="template-chips">
                 {demoData.contentTemplates.map((t) => (
@@ -2938,7 +2997,7 @@ function AIAssistant({
           messages.map((m, i) => (
             <div key={i} className={`message ${m.kind === "user" ? "user-message" : "ai-message"}`}>
               {m.attachments?.length > 0 && fileChips(m.attachments)}
-              {m.text && <p>{m.text}</p>}
+              {m.text && m.kind !== "explain" && <p>{m.text}</p>}
               {m.kind === "template" && (
                 <>
                   <small className="template-label">{m.name} template</small>
@@ -2980,16 +3039,47 @@ function AIAssistant({
                   Insert {m.images.length === 1 ? "image" : "images"} into lesson
                 </button>
               )}
-              {m.kind === "questions" && (
+              {m.kind === "questions" && quiz && (
                 <div className="suggestions">
-                  {["Calculate the value of 4³.", "Explain the difference between 3² and 2³."].map(
-                    (q, x) => (
-                      <div key={q}>
-                        <span>{q}</span>
-                        <button onClick={() => addQuestion(q, x + 1)}>Add to quiz</button>
+                  {/* Older chats may not have stored questions: fall back to the selected level's set. */}
+                  {(m.questions ?? QUIZ_AI_QUESTIONS[quiz.level - 1]).map((q: string) => (
+                    <div key={q}>
+                      <span>
+                        <MathText text={q} />
+                      </span>
+                      <button onClick={() => quiz.addQuestion(q, quiz.level)}>
+                        Add to Level {quiz.level}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {m.kind === "hints" && quiz && (
+                <>
+                  <div className="suggestions">
+                    {m.hints.map((h: { id: number; question: string; hint: string }) => (
+                      <div key={h.id}>
+                        <span>
+                          <MathText text={h.question} />
+                          <small className="ai-hint-line">Hint: {h.hint}</small>
+                        </span>
                       </div>
-                    ),
-                  )}
+                    ))}
+                  </div>
+                  <button onClick={() => quiz.addHints(m.hints)}>Add as Hint 2</button>
+                </>
+              )}
+              {m.kind === "explain" && (
+                <div className="ai-answer">
+                  <p>
+                    <MathText text={m.question} />
+                  </p>
+                  <p>
+                    <strong>Correct answer:</strong> <MathText text={m.answer} />
+                  </p>
+                  <p>
+                    <MathText text={m.text} />
+                  </p>
                 </div>
               )}
             </div>
@@ -3563,32 +3653,22 @@ const PANEL_WIDTH_KEY = "studygo-editor-panel-width",
   PANEL_MIN = 320,
   EDITOR_MIN = 560,
   PANEL_GAP = 17;
-function EditorPage({
-  subject,
-  lesson,
-  subparts,
-  setSubparts,
-  subpartId,
-  goSubparts,
-  goDashboard,
-  toast,
-  chats,
-  setChats,
-}: any) {
-  const subpart = subparts.find((s: any) => s.id === subpartId),
-    latest = subpart.versions[0];
-  const editorRef = useRef<HTMLDivElement>(null),
-    fileRef = useRef<HTMLInputElement>(null),
-    imageRef = useRef<HTMLInputElement>(null);
-  const [title, setTitle] = useState(subpart.title),
-    [content, setContent] = useState(latest.content),
-    [viewVersion, setViewVersion] = useState(latest.number),
-    [history, setHistory] = useState(false),
-    historyRef = useRef<HTMLDivElement>(null),
-    [dirty, setDirty] = useState(false),
-    [pendingLeave, setPendingLeave] = useState(false),
-    [publish, setPublish] = useState(false),
-    [pdf, setPdf] = useState({ name: "", url: "" }),
+// The tabbed AI Assistant / Reference side panel with its drag-to-resize divider.
+// Used by the lesson editor and the quiz builder; `assistant` props are passed on to AIAssistant.
+function SidePanel({
+  columnsRef,
+  onResizing,
+  assistant,
+  children,
+}: {
+  columnsRef: React.RefObject<HTMLDivElement | null>;
+  onResizing: (resizing: boolean) => void;
+  assistant: Record<string, any>;
+  children?: React.ReactNode;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null),
+    sidebarRef = useRef<HTMLElement>(null);
+  const [pdf, setPdf] = useState({ name: "", url: "" }),
     [refPdfs, setRefPdfs] = useState<RefPdf[]>([]),
     // Side panel width set with the drag handle; null = default width from CSS.
     [panelWidth, setPanelWidth] = useState<number | null>(() => {
@@ -3599,12 +3679,8 @@ function EditorPage({
         return null;
       }
     }),
-    [resizingPanel, setResizingPanel] = useState(false),
     [sideTab, setSideTab] = useState<"ai" | "ref">("ai"),
     [pastChatsOpen, setPastChatsOpen] = useState(false);
-  const columnsRef = useRef<HTMLDivElement>(null),
-    sidebarRef = useRef<HTMLElement>(null);
-  useClickOutside(historyRef, history, () => setHistory(false));
   // Side panel: at least 320px and at most 65% of the page; the editor keeps at least 560px.
   const clampPanel = (w: number) => {
     const total = columnsRef.current?.clientWidth ?? window.innerWidth;
@@ -3628,7 +3704,7 @@ function EditorPage({
       startWidth = sidebarRef.current.getBoundingClientRect().width;
     let latest = startWidth;
     handle.setPointerCapture(e.pointerId);
-    setResizingPanel(true);
+    onResizing(true);
     document.body.classList.add("panel-resizing");
     const move = (ev: PointerEvent) => {
       // Dragging left widens the panel; dragging right narrows it.
@@ -3641,7 +3717,7 @@ function EditorPage({
       handle.removeEventListener("pointercancel", end);
       handle.removeEventListener("lostpointercapture", end);
       document.body.classList.remove("panel-resizing");
-      setResizingPanel(false);
+      onResizing(false);
       savePanelWidth(Math.round(latest));
     };
     handle.addEventListener("pointermove", move);
@@ -3657,6 +3733,155 @@ function EditorPage({
     setPanelWidth(next);
     savePanelWidth(next);
   };
+  return (
+    <>
+      <div
+        className="panel-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize side panel"
+        title="Drag to resize"
+        tabIndex={0}
+        onPointerDown={startPanelResize}
+        onKeyDown={resizePanelWithKeys}
+        onDoubleClick={() => {
+          setPanelWidth(null);
+          savePanelWidth(null);
+        }}
+      >
+        <span aria-hidden="true" />
+      </div>
+      <aside
+        className="editor-sidebar"
+        ref={sidebarRef}
+        style={panelWidth ? { width: panelWidth } : undefined}
+      >
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/pdf"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) {
+              const item = { name: f.name, url: URL.createObjectURL(f) };
+              setPdf(item);
+              setRefPdfs((list) => [...list, item]);
+              setSideTab("ref");
+            }
+            e.target.value = "";
+          }}
+        />
+        <div className="side-tabs-panel">
+          <div className="side-tabs-bar">
+            <div className="ref-tabs" role="tablist" aria-label="Side panel">
+              <button
+                role="tab"
+                id="side-tab-ai"
+                aria-controls="side-pane-ai"
+                aria-selected={sideTab === "ai"}
+                className={sideTab === "ai" ? "active" : ""}
+                onClick={() => setSideTab("ai")}
+              >
+                <Icon name="sparkle" size={14} /> AI Assistant
+              </button>
+              <button
+                role="tab"
+                id="side-tab-ref"
+                aria-controls="side-pane-ref"
+                aria-selected={sideTab === "ref"}
+                className={sideTab === "ref" ? "active" : ""}
+                onClick={() => setSideTab("ref")}
+              >
+                <Icon name="book" size={14} /> Reference
+              </button>
+            </div>
+            <div className="panel-tools">
+              <button
+                onClick={() => {
+                  // Past chats belong to the AI Assistant, so open that tab first.
+                  setSideTab("ai");
+                  setPastChatsOpen(sideTab === "ai" ? !pastChatsOpen : true);
+                }}
+                title="Past chats"
+                aria-label="Past chats"
+                aria-pressed={sideTab === "ai" && pastChatsOpen}
+              >
+                <Icon name="clock" />
+              </button>
+            </div>
+          </div>
+          {/* Both panes stay mounted so chat history and the open PDF survive tab switches. */}
+          <div
+            className="side-tab-pane"
+            id="side-pane-ai"
+            role="tabpanel"
+            aria-labelledby="side-tab-ai"
+            hidden={sideTab !== "ai"}
+          >
+            <AIAssistant
+              {...assistant}
+              expanded={false}
+              setExpanded={() => {}}
+              referencePdfs={refPdfs}
+              onPdfsUploaded={(items: RefPdf[]) => {
+                setRefPdfs((list) => [...list, ...items]);
+                setSideTab("ref");
+              }}
+              hideHeading
+              pastOpen={pastChatsOpen}
+              setPastOpen={setPastChatsOpen}
+            />
+          </div>
+          <div
+            className="side-tab-pane"
+            id="side-pane-ref"
+            role="tabpanel"
+            aria-labelledby="side-tab-ref"
+            hidden={sideTab !== "ref"}
+          >
+            <TextBookPanel
+              pdfs={refPdfs}
+              active={pdf.url ? pdf : null}
+              choose={setPdf}
+              onUpload={() => fileRef.current?.click()}
+              hideHeading
+            />
+          </div>
+        </div>
+        {children}
+      </aside>
+    </>
+  );
+}
+
+function EditorPage({
+  subject,
+  lesson,
+  subparts,
+  setSubparts,
+  subpartId,
+  goSubparts,
+  goDashboard,
+  toast,
+  chats,
+  setChats,
+}: any) {
+  const subpart = subparts.find((s: any) => s.id === subpartId),
+    latest = subpart.versions[0];
+  const editorRef = useRef<HTMLDivElement>(null),
+    imageRef = useRef<HTMLInputElement>(null);
+  const [title, setTitle] = useState(subpart.title),
+    [content, setContent] = useState(latest.content),
+    [viewVersion, setViewVersion] = useState(latest.number),
+    [history, setHistory] = useState(false),
+    historyRef = useRef<HTMLDivElement>(null),
+    [dirty, setDirty] = useState(false),
+    [pendingLeave, setPendingLeave] = useState(false),
+    [publish, setPublish] = useState(false),
+    [resizingPanel, setResizingPanel] = useState(false);
+  const columnsRef = useRef<HTMLDivElement>(null);
+  useClickOutside(historyRef, history, () => setHistory(false));
   // The "Subpart N – " prefix stays in the saved title but isn't shown in the editable field.
   const titlePrefix = title.match(/^Subpart \d+ – /)?.[0] ?? "";
   // The newest published version is the one students see.
@@ -3871,22 +4096,6 @@ function EditorPage({
                 insertImage={() => imageRef.current?.click()}
               />
               <input
-                ref={fileRef}
-                type="file"
-                accept="application/pdf"
-                hidden
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    const item = { name: f.name, url: URL.createObjectURL(f) };
-                    setPdf(item);
-                    setRefPdfs((list) => [...list, item]);
-                    setSideTab("ref");
-                  }
-                  e.target.value = "";
-                }}
-              />
-              <input
                 ref={imageRef}
                 type="file"
                 accept="image/*"
@@ -3931,107 +4140,11 @@ function EditorPage({
               )}
             </section>
           </div>
-          <div
-            className="panel-resizer"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize side panel"
-            title="Drag to resize"
-            tabIndex={0}
-            onPointerDown={startPanelResize}
-            onKeyDown={resizePanelWithKeys}
-            onDoubleClick={() => {
-              setPanelWidth(null);
-              savePanelWidth(null);
-            }}
-          >
-            <span aria-hidden="true" />
-          </div>
-          <aside
-            className="editor-sidebar"
-            ref={sidebarRef}
-            style={panelWidth ? { width: panelWidth } : undefined}
-          >
-            <div className="side-tabs-panel">
-              <div className="side-tabs-bar">
-                <div className="ref-tabs" role="tablist" aria-label="Side panel">
-                  <button
-                    role="tab"
-                    id="side-tab-ai"
-                    aria-controls="side-pane-ai"
-                    aria-selected={sideTab === "ai"}
-                    className={sideTab === "ai" ? "active" : ""}
-                    onClick={() => setSideTab("ai")}
-                  >
-                    <Icon name="sparkle" size={14} /> AI Assistant
-                  </button>
-                  <button
-                    role="tab"
-                    id="side-tab-ref"
-                    aria-controls="side-pane-ref"
-                    aria-selected={sideTab === "ref"}
-                    className={sideTab === "ref" ? "active" : ""}
-                    onClick={() => setSideTab("ref")}
-                  >
-                    <Icon name="book" size={14} /> Reference
-                  </button>
-                </div>
-                <div className="panel-tools">
-                  <button
-                    onClick={() => {
-                      // Past chats belong to the AI Assistant, so open that tab first.
-                      setSideTab("ai");
-                      setPastChatsOpen(sideTab === "ai" ? !pastChatsOpen : true);
-                    }}
-                    title="Past chats"
-                    aria-label="Past chats"
-                    aria-pressed={sideTab === "ai" && pastChatsOpen}
-                  >
-                    <Icon name="clock" />
-                  </button>
-                </div>
-              </div>
-              {/* Both panes stay mounted so chat history and the open PDF survive tab switches. */}
-              <div
-                className="side-tab-pane"
-                id="side-pane-ai"
-                role="tabpanel"
-                aria-labelledby="side-tab-ai"
-                hidden={sideTab !== "ai"}
-              >
-                <AIAssistant
-                  expanded={false}
-                  setExpanded={() => {}}
-                  insertContent={insert}
-                  referencePdfs={refPdfs}
-                  onPdfsUploaded={(items: RefPdf[]) => {
-                    setRefPdfs((list) => [...list, ...items]);
-                    setSideTab("ref");
-                  }}
-                  hideHeading
-                  chats={chats}
-                  setChats={setChats}
-                  pastOpen={pastChatsOpen}
-                  setPastOpen={setPastChatsOpen}
-                />
-              </div>
-              <div
-                className="side-tab-pane"
-                id="side-pane-ref"
-                role="tabpanel"
-                aria-labelledby="side-tab-ref"
-                hidden={sideTab !== "ref"}
-              >
-                <TextBookPanel
-                  pdfs={refPdfs}
-                  active={pdf.url ? pdf : null}
-                  choose={setPdf}
-                  onUpload={() => fileRef.current?.click()}
-                  hideHeading
-                />
-              </div>
-            </div>
-          </aside>
+          <SidePanel
+            columnsRef={columnsRef}
+            onResizing={setResizingPanel}
+            assistant={{ insertContent: insert, chats, setChats }}
+          />
         </div>
       </main>
       {media && !readOnly && (
@@ -4358,6 +4471,8 @@ function QuizBuilder({
   goBack,
   goDashboard,
   toast,
+  chats,
+  setChats,
 }: {
   subject: (typeof demoData.subjects)[number];
   lesson: Lesson;
@@ -4366,15 +4481,19 @@ function QuizBuilder({
   goBack: () => void;
   goDashboard: () => void;
   toast: (message: string) => void;
+  chats: AIChat[];
+  setChats: (update: (list: AIChat[]) => AIChat[]) => void;
 }) {
   // The quiz lives in App (quizzesByLesson) so students see what the teacher publishes.
   const { questions, status } = quiz;
   const setQuestions = (update: (list: Question[]) => Question[]) =>
     setQuiz((q) => withStatus({ ...q, questions: update(q.questions) }));
   const withStatus = (q: Quiz): Quiz => ({ ...q, status: quizStatus(q) });
-  const [expanded, setExpanded] = useState(false),
-    [selectedTemplate, setSelectedTemplate] = useState(""),
-    [publish, setPublish] = useState(false);
+  const [publish, setPublish] = useState(false),
+    // The Bloom's level section the AI Assistant adds questions to.
+    [selectedLevel, setSelectedLevel] = useState(1),
+    [resizingPanel, setResizingPanel] = useState(false);
+  const columnsRef = useRef<HTMLDivElement>(null);
   const addQuestion = (text: string, level: number) =>
     setQuestions((q) => [
       ...q,
@@ -4393,11 +4512,14 @@ function QuizBuilder({
         counts: [0, 0, 0],
       },
     ]);
-  const useTemplate = () => {
-    addQuestion("Which expression is equivalent to 6²?", 1);
-    addQuestion("Apply a law of indices to simplify 2³ × 2².", 3);
-    setSelectedTemplate("");
-    toast("Template added to quiz");
+  const addHints = (hints: { id: number; hint: string }[]) => {
+    setQuestions((all) =>
+      all.map((q) => {
+        const h = hints.find((x) => x.id === q.id);
+        return h ? { ...q, hint2: h.hint } : q;
+      }),
+    );
+    toast("Hints added");
   };
   return (
     <>
@@ -4409,32 +4531,30 @@ function QuizBuilder({
         goSubject={goBack}
       />
       <main className="quiz-page">
-        <div className="section-title">
-          <div>
-            <p className="eyebrow">ASSESSMENT BUILDER</p>
-            <h1>{lesson.title} Quiz</h1>
-            <p>{questions.length} questions across 6 Bloom levels</p>
-          </div>
-          <div className="quiz-status">
-            <StatusBadge status={status} />
-            {quiz.published && status !== "Published" && (
-              <small className="quiz-note">Students see the last published version</small>
-            )}
-          </div>
+        <div className="section-title quiz-title">
+          <h1>{lesson.title} Quiz</h1>
         </div>
-        <div className="quiz-columns">
-          <section>
+        <div
+          ref={columnsRef}
+          className={`quiz-columns editor-columns ${resizingPanel ? "is-resizing" : ""}`}
+        >
+          <section className="editor-main">
             {demoData.bloomLevels.map((name, idx) => {
               const level = idx + 1,
                 qs = questions.filter((q) => q.level === level);
               return (
-                <div className="bloom-group" key={name}>
+                <div
+                  className={`bloom-group ${selectedLevel === level ? "selected" : ""}`}
+                  key={name}
+                  onClick={() => setSelectedLevel(level)}
+                >
                   <div className="bloom-heading">
                     <span className={`bloom-num bloom-${level}`}>{level}</span>
                     <div>
                       <small>BLOOM LEVEL {level}</small>
                       <h2>{name}</h2>
                     </div>
+                    {selectedLevel === level && <b className="ai-target">AI adds here</b>}
                     <em>
                       {qs.length} {qs.length === 1 ? "question" : "questions"}
                     </em>
@@ -4461,42 +4581,33 @@ function QuizBuilder({
               );
             })}
           </section>
-          <aside className="quiz-sidebar">
-            <AIAssistant
-              mode="quiz"
-              expanded={expanded}
-              setExpanded={setExpanded}
-              addQuestion={addQuestion}
-            />
-            <section className="side-panel quiz-templates">
-              <div className="panel-heading">
-                <div>
-                  <span className="tiny-icon orange">
-                    <Icon name="book" size={16} />
-                  </span>
-                  <div>
-                    <small>REUSE & ADAPT</small>
-                    <h3>Past Templates for Quizzes</h3>
-                  </div>
-                </div>
-              </div>
-              {demoData.quizTemplates.map((t, i) => (
-                <button key={t} onClick={() => setSelectedTemplate(t)}>
-                  <span className="template-num">{String(i + 1).padStart(2, "0")}</span>
-                  <div>
-                    <strong>{t}</strong>
-                    <small>{10 - i * 2} questions · Used last term</small>
-                  </div>
-                  <b>→</b>
-                </button>
-              ))}
-            </section>
-          </aside>
+          <SidePanel
+            columnsRef={columnsRef}
+            onResizing={setResizingPanel}
+            assistant={{
+              mode: "quiz",
+              chats,
+              setChats,
+              quiz: {
+                level: selectedLevel,
+                levelName: demoData.bloomLevels[selectedLevel - 1],
+                questions,
+                addQuestion: (text: string, level: number) => {
+                  addQuestion(text, level);
+                  toast(`Question added to Level ${level}`);
+                },
+                addHints,
+              },
+            }}
+          />
         </div>
         <div className="sticky-actions">
           <div>
             <StatusBadge status={status} />
             <span>{questions.length} questions ready</span>
+            {quiz.published && status !== "Published" && (
+              <small className="quiz-note">Students see the last published version</small>
+            )}
           </div>
           <div>
             <button
@@ -4515,45 +4626,6 @@ function QuizBuilder({
           </div>
         </div>
       </main>
-      {selectedTemplate && (
-        <Modal close={() => setSelectedTemplate("")}>
-          <div className="modal-head">
-            <div>
-              <p className="eyebrow">QUIZ TEMPLATE</p>
-              <h2>{selectedTemplate}</h2>
-              <p>Preview of questions included in this template.</p>
-            </div>
-            <button className="icon-button" onClick={() => setSelectedTemplate("")}>
-              <Icon name="close" />
-            </button>
-          </div>
-          <div className="template-preview">
-            <div>
-              <span>01</span>
-              <p>Recall the meaning of a base and exponent.</p>
-              <StatusBadge status="Remember" />
-            </div>
-            <div>
-              <span>02</span>
-              <p>Apply a law of indices to simplify an expression.</p>
-              <StatusBadge status="Apply" />
-            </div>
-            <div>
-              <span>03</span>
-              <p>Explain your reasoning using a worked example.</p>
-              <StatusBadge status="Understand" />
-            </div>
-          </div>
-          <div className="modal-actions">
-            <button className="button secondary" onClick={() => setSelectedTemplate("")}>
-              Cancel
-            </button>
-            <button className="button primary" onClick={useTemplate}>
-              Use template
-            </button>
-          </div>
-        </Modal>
-      )}
       {publish && (
         <ConfirmationDialog
           title="Publish this quiz?"
@@ -5049,6 +5121,13 @@ export default function App() {
             goBack={() => setScreen("subparts")}
             goDashboard={dashboard}
             toast={toast}
+            chats={chatsByLesson[`${lesson.id}:quiz`] ?? []}
+            setChats={(update: (list: AIChat[]) => AIChat[]) =>
+              setChatsByLesson((all) => {
+                const key = `${lesson.id}:quiz`;
+                return { ...all, [key]: update(all[key] ?? []) };
+              })
+            }
           />
         )}
         {screen === "progress" && lesson && (

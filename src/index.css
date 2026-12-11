@@ -4422,3 +4422,80 @@ body.panel-resizing * {
 .edit-question .edit-grid {
   grid-template-columns: 1fr 1fr 220px;
 }
+
+/* Quiz builder: compact title row */
+.quiz-page {
+  padding-top: 14px;
+}
+.quiz-page > .quiz-title {
+  margin-bottom: 12px;
+  gap: 12px;
+}
+.quiz-title h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+}
+/* Quiz builder: the Bloom's level section the AI Assistant adds questions to */
+.bloom-group {
+  border-radius: 14px;
+  padding: 8px;
+  margin-left: -8px;
+  margin-right: -8px;
+  border: 1px solid transparent;
+  cursor: default;
+}
+.bloom-group.selected {
+  border-color: #3f5de733;
+  background: #3f5de708;
+}
+.bloom-heading .ai-target {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #3f5de714;
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 700;
+}
+.bloom-heading .ai-target + em {
+  margin-left: 8px;
+}
+.ai-hint-line {
+  display: block;
+  margin-top: 4px;
+  color: #8d95a5;
+}
+/* Quiz builder: the lesson editor's side panel, kept in view while scrolling the questions */
+.quiz-columns .editor-sidebar {
+  gap: 15px;
+}
+@media (min-width: 1001px) {
+  .quiz-columns.editor-columns {
+    align-items: flex-start;
+  }
+  .quiz-columns .editor-sidebar {
+    position: sticky;
+    top: 126px;
+  }
+  /* Screen height minus the navbar + breadcrumbs (126px above) and the bottom bar (~90px below). */
+  .quiz-columns .side-tabs-panel {
+    flex: none;
+    height: calc(100vh - 216px);
+    min-height: 360px;
+  }
+}
+/* Quiz builder: "last published version" note as a small grey line under the bar status */
+.sticky-actions > div:first-child:has(.quiz-note) {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.sticky-actions > div:first-child > span:last-of-type {
+  font-size: 10px;
+  color: #8d95a5;
+}
+.sticky-actions .quiz-note {
+  flex-basis: 100%;
+  font-size: 10px;
+  color: #8d95a5;
+}
