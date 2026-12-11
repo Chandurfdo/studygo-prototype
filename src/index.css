@@ -53,7 +53,8 @@ button {
   z-index: -1;
   pointer-events: none;
   background: var(--subject-pattern) center/1100px auto repeat;
-  opacity: 0.24;
+  /* Set per subject in App.tsx (patternOpacity); 0.24 if not set. */
+  opacity: var(--pattern-opacity, 0.24);
 }
 .navbar {
   height: 60px;

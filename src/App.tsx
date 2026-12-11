@@ -4896,6 +4896,8 @@ export default function App() {
     }));
   const patterns: Record<string, string> = { maths: mathsPattern, science: sciencePattern };
   const pattern = patterns[subjectId];
+  // Background pattern strength per subject (the Science picture is busier, so it is fainter).
+  const patternOpacity: Record<string, number> = { maths: 0.24, science: 0.08 };
   const themed = !["auth", "grades", "dashboard"].includes(screen) && !!pattern;
   const logout = () => {
     setUser(null);
@@ -4930,7 +4932,12 @@ export default function App() {
       <div
         className={`app ${themed ? "theme-maths" : ""}`}
         style={
-          themed ? ({ "--subject-pattern": `url(${pattern})` } as React.CSSProperties) : undefined
+          themed
+            ? ({
+                "--subject-pattern": `url(${pattern})`,
+                "--pattern-opacity": patternOpacity[subjectId] ?? 0.24,
+              } as React.CSSProperties)
+            : undefined
         }
       >
         <NavBar
