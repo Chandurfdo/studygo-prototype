@@ -462,7 +462,7 @@ function NavBar({
                 switchToStudent();
               }}
             >
-              Switch to Student view
+              Preview as student
             </button>
             <button
               onClick={() => {
@@ -879,7 +879,7 @@ function GradesScreen({ user, openGrade }: { user: User; openGrade: (grade: numb
         <div>
           <p className="eyebrow">{user.role.toUpperCase()} PORTAL</p>
           <h1>Choose a grade</h1>
-          <p>Hi {user.name.split(" ")[0]}, select a grade to see its subjects and lessons.</p>
+          <p>Hi {user.name}, select a grade to see its subjects and lessons.</p>
         </div>
       </div>
       <div className="grade-grid">
@@ -5016,14 +5016,16 @@ export default function App() {
       />
     );
   // Student portal: full screen with its own header, outside the teacher layout.
-  if (view === "Student")
+  // A logged-in student only ever sees this; a teacher can preview it as the demo student
+  // and go back to the teacher page they came from (the teacher screen state is kept).
+  if (user.role === "Student" || view === "Student")
     return (
       <StudentApp
         userName={user.role === "Student" ? user.name : DEMO_STUDENT}
         grade={grade}
         catalog={catalog}
         onLogout={logout}
-        onSwitchToTeacher={() => setView("Teacher")}
+        onExitPreview={user.role === "Teacher" ? () => setView("Teacher") : undefined}
       />
     );
   // When a student switches to the teacher view, show a demo teacher name.

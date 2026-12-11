@@ -673,13 +673,14 @@ export default function StudentApp({
   grade,
   catalog,
   onLogout,
-  onSwitchToTeacher,
+  onExitPreview,
 }: {
   userName: string
   grade: number
   catalog: StudentSubject[]
   onLogout: () => void
-  onSwitchToTeacher?: () => void
+  // Only set when a teacher previews the student view; real student logins never get it.
+  onExitPreview?: () => void
 }) {
   const [screen, setScreen] = useState<Screen>('dashboard')
   const [subjectId, setSubjectId] = useState(catalog[0]?.id ?? '')
@@ -873,7 +874,6 @@ export default function StudentApp({
         {profileOpen && (
           <div className="sg-profile-menu">
             <button onClick={() => { setScreen('dashboard'); setProfileOpen(false) }}>My subjects</button>
-            {onSwitchToTeacher && <button onClick={() => { setProfileOpen(false); onSwitchToTeacher() }}>Switch to Teacher view</button>}
             <button onClick={onLogout}>Log out</button>
           </div>
         )}
@@ -1126,7 +1126,13 @@ export default function StudentApp({
   }
 
   return (
-    <div className="student-app">
+    <div className={`student-app ${onExitPreview ? 'sg-previewing' : ''}`}>
+      {onExitPreview && (
+        <div className="sg-preview-banner" role="status">
+          Previewing as a student ·{' '}
+          <button onClick={onExitPreview}>Back to teacher portal</button>
+        </div>
+      )}
       {header}
       <main className="sg-app-shell">{body}</main>
       {toast && <div className="sg-student-toast" role="status">{toast}</div>}
