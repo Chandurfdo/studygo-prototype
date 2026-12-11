@@ -389,3 +389,23 @@ body .sg-preview-banner button:hover{color:#fff}
   .sg-qfb-skip{background:#f5f6fa;border:1px solid #dfe2eb;color:#2b2d42}
   .sg-qfb-skip strong{color:#3d4459}
 }
+/* Quiz: hint + skip side by side; "← Previous" / "Next →" text buttons in the card footer */
+.student-app {
+  .sg-qactions{display:flex;flex-wrap:wrap;gap:8px}
+  .sg-qactions .sg-qhint-btn,.sg-qactions .sg-qskip-btn{display:inline-flex;align-items:center;gap:6px;width:auto;height:40px;min-height:40px;padding:0 14px;border-radius:8px;font-size:14px;font-weight:700;text-align:left}
+  .sg-qactions .sg-qhint-btn{border:1px solid #f0d27a;background:#fff3c4;color:#6b4a00}
+  .sg-qactions .sg-qhint-btn:hover:not(:disabled){background:#ffeaa3}
+  .sg-qactions .sg-qskip-btn{border:1px solid #dfe2eb;background:transparent;color:#5d6578}
+  .sg-qactions .sg-qskip-btn:hover{background:#f2f3f7;border-color:#dfe2eb}
+  .sg-qcard-foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
+  .sg-qcard-foot>.sg-qprev{justify-self:start}
+  .sg-qcard-foot>:last-child{justify-self:end}
+  .sg-qfoot-mid{display:flex;align-items:center;justify-content:center;gap:14px}
+  .sg-qcard-foot .sg-outline-btn,.sg-qcard-foot .sg-primary-btn{min-height:40px;padding:0 16px;font-size:14px;border-radius:10px}
+  .sg-qcard-foot .sg-outline-btn:disabled{opacity:.45;cursor:not-allowed}
+  .sg-qnext[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+  @media (max-width:600px){
+    .sg-qcard-foot{grid-template-columns:1fr 1fr}
+    .sg-qfoot-mid{grid-column:1/-1;order:-1}
+  }
+}

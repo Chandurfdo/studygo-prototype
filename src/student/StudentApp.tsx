@@ -80,6 +80,8 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
     smile: <><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /><path d="M9 9.5h.01M15 9.5h.01" /></>,
     close: <path d="M18 6 6 18M6 6l12 12" />,
     skip: <><path d="M5 5v14l10-7z" /><path d="M19 5v14" /></>,
+    // Same shape as lucide's "lightbulb".
+    bulb: <><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" /></>,
   }
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -305,6 +307,7 @@ function QuizQuestionCard({
   next,
   footer,
   finishButton,
+  nextBlocked,
   skipped = false,
   onSkip,
 }: {
@@ -322,8 +325,10 @@ function QuizQuestionCard({
   prev?: () => void
   next?: () => void
   footer?: React.ReactNode
-  // Shown in place of the ">" arrow (e.g. "Finish quiz" on the last question).
+  // Shown in place of "Next →" (e.g. "Finish quiz" on the last question).
   finishButton?: React.ReactNode
+  // Why "Next →" is disabled, shown as its tooltip (e.g. the current question isn't answered yet).
+  nextBlocked?: string
 }) {
   const answered = selected !== undefined
   const maxHints = q.hint2 ? 2 : 1
@@ -336,6 +341,18 @@ function QuizQuestionCard({
     const t = window.setTimeout(() => setStillStuck(true), 15000)
     return () => window.clearTimeout(t)
   }, [q, hintsUsed, answered, locked, skipped, maxHints])
+  // Left/Right arrow keys do the same as "← Previous" / "Next →" (not while typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (e.key === 'ArrowLeft' && prev) { e.preventDefault(); prev() }
+      if (e.key === 'ArrowRight' && next) { e.preventDefault(); next() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [prev, next])
   const reason = (i: number) => q.why?.[i] ?? (i === q.correct ? q.explanation : '')
   const others = q.options.map((_, i) => i).filter((i) => i !== q.correct && reason(i))
   return (
@@ -344,10 +361,6 @@ function QuizQuestionCard({
         <div className="sg-qcard-meta">
           <span>{label}</span>
           <em className={`sg-bloom-tag ${bloomClass(q)}`}>{bloomOf(q)}</em>
-        </div>
-        <div className="sg-qcard-arrows">
-          <button aria-label="Previous question" title="Previous question" disabled={!prev} onClick={prev}><Icon name="back" size={20} /></button>
-          {finishButton ?? <button aria-label="Next question" title="Next question" disabled={!next} onClick={next}><Icon name="arrow" size={20} /></button>}
         </div>
       </div>
       <h2 className="sg-qcard-text"><MathText text={q.text} /></h2>
@@ -366,8 +379,16 @@ function QuizQuestionCard({
           })}
         </div>
         <aside className="sg-qside">
-          {hintsUsed === 0 && (
-            <button className="sg-qhint-btn" disabled={answered || locked || skipped} onClick={onHint}>I need a hint</button>
+          {(hintsUsed === 0 || (onSkip && !answered && !skipped && !locked && !confirmSkip)) && (
+            // Hint and skip side by side; hint boxes and feedback appear below, full width.
+            <div className="sg-qactions">
+              {hintsUsed === 0 && (
+                <button className="sg-qhint-btn" disabled={answered || locked || skipped} onClick={onHint}><Icon name="bulb" size={16} /> I need a hint</button>
+              )}
+              {onSkip && !answered && !skipped && !locked && !confirmSkip && (
+                <button className="sg-qskip-btn" onClick={() => setConfirmSkip(true)}><Icon name="skip" size={16} /> Skip question</button>
+              )}
+            </div>
           )}
           {hintsUsed >= 1 && <div className="sg-qhint"><strong>Hint 1</strong><p><MathText text={q.hint} /></p></div>}
           {hintsUsed >= 2 && q.hint2 && <div className="sg-qhint"><strong>Hint 2</strong><p><MathText text={q.hint2} /></p></div>}
@@ -377,18 +398,14 @@ function QuizQuestionCard({
               <button onClick={onHint}>Show hint 2</button>
             </div>
           )}
-          {onSkip && !answered && !skipped && !locked && (
-            confirmSkip ? (
-              <div className="sg-qskip-confirm" role="group" aria-label="Confirm skip">
-                <p>Skip this question? You won't be able to answer it later in this attempt.</p>
-                <div>
-                  <button className="sg-qskip-yes" onClick={() => { setConfirmSkip(false); onSkip() }}>Skip</button>
-                  <button className="sg-qskip-no" autoFocus onClick={() => setConfirmSkip(false)}>Cancel</button>
-                </div>
+          {onSkip && !answered && !skipped && !locked && confirmSkip && (
+            <div className="sg-qskip-confirm" role="group" aria-label="Confirm skip">
+              <p>Skip this question? You won't be able to answer it later in this attempt.</p>
+              <div>
+                <button className="sg-qskip-yes" onClick={() => { setConfirmSkip(false); onSkip() }}>Skip</button>
+                <button className="sg-qskip-no" autoFocus onClick={() => setConfirmSkip(false)}>Cancel</button>
               </div>
-            ) : (
-              <button className="sg-qskip-btn" onClick={() => setConfirmSkip(true)}><Icon name="skip" size={16} /> Skip question</button>
-            )
+            </div>
           )}
           {skipped && <p className="sg-qskip-note" role="status">You skipped this question.</p>}
           {answered ? (
@@ -424,7 +441,21 @@ function QuizQuestionCard({
           ) : null}
         </aside>
       </div>
-      {footer && <div className="sg-qcard-foot">{footer}</div>}
+      <div className="sg-qcard-foot">
+        <button className="sg-outline-btn sg-qprev" disabled={!prev} onClick={prev}>← Previous</button>
+        <div className="sg-qfoot-mid">{footer}</div>
+        {finishButton ?? (
+          // aria-disabled (not disabled) so the tooltip still shows on hover.
+          <button
+            className="sg-primary-btn sg-qnext"
+            aria-disabled={!next || undefined}
+            title={!next ? nextBlocked : undefined}
+            onClick={() => next?.()}
+          >
+            Next →
+          </button>
+        )}
+      </div>
     </article>
   )
 }
@@ -687,10 +718,11 @@ function QuizPage({
         hintsUsed={hintCounts[n] || 0}
         onHint={() => onHint(index)}
         prev={index > 0 ? () => setIndex(index - 1) : undefined}
-        // ">" stays disabled on the frontier question until it is answered or skipped.
+        // "Next →" stays disabled on the frontier question until it is answered or skipped.
         next={index < total - 1 && (finished || index < frontier) ? () => setIndex(index + 1) : undefined}
-        // "Finish quiz" replaces the ">" arrow on the last question; once every question is answered
-        // it also shows in the footer on any question.
+        nextBlocked={!finished && index === frontier ? 'Answer or skip this question first' : undefined}
+        // "Finish quiz" replaces "Next →" on the last question once it is answered or skipped; once every
+        // question is done it also shows in the footer on any question.
         finishButton={
           !reviewing && !finished && index === total - 1 && isDone(index) ? (
             <button className="sg-primary-btn sg-qfinish" onClick={finish}>Finish quiz</button>
