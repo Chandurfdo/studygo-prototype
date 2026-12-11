@@ -4871,3 +4871,32 @@ body.panel-resizing * {
   font-size: 11.5px;
   color: var(--muted);
 }
+/* Student Progress: five summary cards (with skips) */
+.summary-grid.five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.sum-4 > span {
+  background: #eef0f4;
+  color: #5d6578;
+}
+@media (max-width: 1200px) {
+  .summary-grid.five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1000px) {
+  .summary-grid.five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Student Progress: empty and no-quiz states */
+.sd-empty .sd-empty-note {
+  margin: -8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sd-noquiz p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}

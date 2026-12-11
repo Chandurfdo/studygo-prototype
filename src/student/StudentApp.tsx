@@ -30,6 +30,8 @@ type ProgressState = {
   hintCounts?: Record<string, Record<number, number>>
   // The finished quiz result per lesson (score, time, hints, per-level scores).
   quizResults?: Record<string, QuizResult>
+  // Questions skipped in the current quiz attempt (lesson id → question numbers). A skip is final for the attempt.
+  skipped?: Record<string, number[]>
 }
 
 const emptyProgress: ProgressState = { answers: {}, hints: {} }
@@ -77,6 +79,7 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
     sparkle: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z" /><path d="M19 3v4M17 5h4" /></>,
     smile: <><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /><path d="M9 9.5h.01M15 9.5h.01" /></>,
     close: <path d="M18 6 6 18M6 6l12 12" />,
+    skip: <><path d="M5 5v14l10-7z" /><path d="M19 5v14" /></>,
   }
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -272,6 +275,8 @@ export type QuizResult = {
   pct: number
   seconds: number
   hints: number
+  // Questions skipped in this attempt (older saved results have none).
+  skipped?: number
   levels: Record<string, { correct: number; total: number }>
   finishedAt: string
 }
@@ -300,11 +305,17 @@ function QuizQuestionCard({
   next,
   footer,
   finishButton,
+  skipped = false,
+  onSkip,
 }: {
   q: StudentQuestion
   label: string
   selected: number | undefined
   locked: boolean
+  // Skipped in this attempt: read-only. The answer stays hidden until the quiz is finished (locked).
+  skipped?: boolean
+  // Only the real quiz passes this (not practice); shows the "Skip question" button.
+  onSkip?: () => void
   onPick: (option: number) => void
   hintsUsed: number
   onHint: () => void
@@ -317,13 +328,14 @@ function QuizQuestionCard({
   const answered = selected !== undefined
   const maxHints = q.hint2 ? 2 : 1
   const [stillStuck, setStillStuck] = useState(false)
+  const [confirmSkip, setConfirmSkip] = useState(false)
   // 15 seconds after Hint 1 with no answer, offer Hint 2.
   useEffect(() => {
     setStillStuck(false)
-    if (hintsUsed !== 1 || maxHints < 2 || answered || locked) return
+    if (hintsUsed !== 1 || maxHints < 2 || answered || locked || skipped) return
     const t = window.setTimeout(() => setStillStuck(true), 15000)
     return () => window.clearTimeout(t)
-  }, [q, hintsUsed, answered, locked, maxHints])
+  }, [q, hintsUsed, answered, locked, skipped, maxHints])
   const reason = (i: number) => q.why?.[i] ?? (i === q.correct ? q.explanation : '')
   const others = q.options.map((_, i) => i).filter((i) => i !== q.correct && reason(i))
   return (
@@ -342,9 +354,9 @@ function QuizQuestionCard({
       <div className="sg-qcard-body">
         <div className="sg-qoptions" role="group" aria-label="Answer options">
           {q.options.map((text, i) => {
-            const state = answered || locked ? (i === q.correct ? 'sg-qopt-correct' : i === selected ? 'sg-qopt-wrong' : 'sg-qopt-dim') : ''
+            const state = answered || locked ? (i === q.correct ? 'sg-qopt-correct' : i === selected ? 'sg-qopt-wrong' : 'sg-qopt-dim') : skipped ? 'sg-qopt-dim' : ''
             return (
-              <button key={i} className={`sg-qopt ${state}`} disabled={answered || locked} onClick={() => onPick(i)}>
+              <button key={i} className={`sg-qopt ${state}`} disabled={answered || locked || skipped} onClick={() => onPick(i)}>
                 <b>{letter(i)}</b>
                 <span><MathText text={text} /></span>
                 {(answered || locked) && i === q.correct && <i aria-label="Correct answer">✓</i>}
@@ -355,16 +367,30 @@ function QuizQuestionCard({
         </div>
         <aside className="sg-qside">
           {hintsUsed === 0 && (
-            <button className="sg-qhint-btn" disabled={answered || locked} onClick={onHint}>I need a hint</button>
+            <button className="sg-qhint-btn" disabled={answered || locked || skipped} onClick={onHint}>I need a hint</button>
           )}
           {hintsUsed >= 1 && <div className="sg-qhint"><strong>Hint 1</strong><p><MathText text={q.hint} /></p></div>}
           {hintsUsed >= 2 && q.hint2 && <div className="sg-qhint"><strong>Hint 2</strong><p><MathText text={q.hint2} /></p></div>}
-          {hintsUsed === 1 && maxHints === 2 && !answered && !locked && (
+          {hintsUsed === 1 && maxHints === 2 && !answered && !locked && !skipped && (
             <div className={`sg-qhint-more ${stillStuck ? 'sg-qhint-prompt' : ''}`}>
               {stillStuck && <span>Still stuck? Want another hint?</span>}
               <button onClick={onHint}>Show hint 2</button>
             </div>
           )}
+          {onSkip && !answered && !skipped && !locked && (
+            confirmSkip ? (
+              <div className="sg-qskip-confirm" role="group" aria-label="Confirm skip">
+                <p>Skip this question? You won't be able to answer it later in this attempt.</p>
+                <div>
+                  <button className="sg-qskip-yes" onClick={() => { setConfirmSkip(false); onSkip() }}>Skip</button>
+                  <button className="sg-qskip-no" autoFocus onClick={() => setConfirmSkip(false)}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <button className="sg-qskip-btn" onClick={() => setConfirmSkip(true)}><Icon name="skip" size={16} /> Skip question</button>
+            )
+          )}
+          {skipped && <p className="sg-qskip-note" role="status">You skipped this question.</p>}
           {answered ? (
             <div className={`sg-qfeedback ${selected === q.correct ? 'sg-qfb-good' : 'sg-qfb-bad'}`} role="status">
               <strong>{selected === q.correct ? '✓ Correct' : '✗ Incorrect'}</strong>
@@ -384,8 +410,8 @@ function QuizQuestionCard({
               )}
             </div>
           ) : locked ? (
-            <div className="sg-qfeedback sg-qfb-bad" role="status">
-              <strong>Not answered</strong>
+            <div className={`sg-qfeedback ${skipped ? 'sg-qfb-skip' : 'sg-qfb-bad'}`} role="status">
+              <strong>{skipped ? 'Correct answer' : 'Not answered'}</strong>
               <p className="sg-qfb-answer">The correct answer is {letter(q.correct)}: <MathText text={q.options[q.correct]} /></p>
               <p><MathText text={reason(q.correct)} /></p>
               {others.length > 0 && (
@@ -406,9 +432,11 @@ function QuizQuestionCard({
 function QuizPage({
   lesson,
   answers,
+  skipped,
   hintCounts,
   result,
   onAnswer,
+  onSkip,
   onHint,
   onFinish,
   onBackToLesson,
@@ -416,9 +444,11 @@ function QuizPage({
 }: {
   lesson: StudentLesson
   answers: Record<number, SavedAnswer>
+  skipped: number[]
   hintCounts: Record<number, number>
   result: QuizResult | undefined
   onAnswer: (index: number, selected: number) => void
+  onSkip: (index: number) => void
   onHint: (index: number) => void
   onFinish: (result: QuizResult) => void
   onBackToLesson: () => void
@@ -426,15 +456,19 @@ function QuizPage({
 }) {
   const questions = lesson.questions
   const total = questions.length
-  const firstOpen = Math.max(0, questions.findIndex((_, i) => !answers[i + 1]))
+  const isDone = (i: number) => !!answers[i + 1] || skipped.includes(i + 1)
+  // Frontier: the first question neither answered nor skipped. Questions after it are locked.
+  const frontier = (() => { const f = questions.findIndex((_, i) => !isDone(i)); return f === -1 ? total : f })()
+  const firstOpen = Math.min(frontier, total - 1)
   const [view, setView] = useState<'quiz' | 'summary' | 'practice'>(result ? 'summary' : 'quiz')
   const [index, setIndex] = useState(firstOpen)
   const [reviewing, setReviewing] = useState(false)
   const startedAt = useRef(Date.now())
-  const [reviewFilter, setReviewFilter] = useState<'all' | 'correct' | 'wrong' | 'none'>('all')
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'correct' | 'wrong' | 'skipped' | 'none'>('all')
   const [practice, setPractice] = useState<{ order: number[]; at: number; picks: Record<number, number>; hints: Record<number, number>; focus: string } | null>(null)
   const finished = !!result
   const answeredCount = Object.keys(answers).length
+  const skippedCount = skipped.length
 
   const finish = () => {
     const levels: QuizResult['levels'] = {}
@@ -452,6 +486,7 @@ function QuizPage({
       pct: Math.round((score / total) * 100),
       seconds: Math.round((Date.now() - startedAt.current) / 1000),
       hints,
+      skipped: skippedCount,
       levels,
       finishedAt: new Date().toISOString(),
     })
@@ -489,6 +524,7 @@ function QuizPage({
           <dl className="sg-qstats">
             <div><dt>Time taken</dt><dd>{mmss(result.seconds)}</dd></div>
             <div><dt>Hints used</dt><dd>{result.hints}</dd></div>
+            <div><dt>Skipped</dt><dd>{result.skipped ?? skippedCount}</dd></div>
             <div><dt>Result</dt><dd>{result.pct >= 50 ? 'Passed' : 'Keep practising'}</dd></div>
           </dl>
         </div>
@@ -510,14 +546,16 @@ function QuizPage({
         <h3>Review</h3>
         {(() => {
           // Every question in order, with its result; filter tabs above the list.
-          const status = (i: number) => (!answers[i + 1] ? 'none' : answers[i + 1].correct ? 'correct' : 'wrong')
+          const status = (i: number) => (skipped.includes(i + 1) ? 'skipped' : !answers[i + 1] ? 'none' : answers[i + 1].correct ? 'correct' : 'wrong')
           const all = questions.map((_, i) => i)
           const count = (f: string) => all.filter((i) => status(i) === f).length
           const tabs = [
             { id: 'all' as const, label: `All (${total})` },
             { id: 'correct' as const, label: `Correct (${count('correct')})` },
             { id: 'wrong' as const, label: `Wrong (${count('wrong')})` },
-            { id: 'none' as const, label: `Not answered (${count('none')})` },
+            { id: 'skipped' as const, label: `Skipped (${count('skipped')})` },
+            // Only older attempts (before skipping existed) can have unanswered questions.
+            ...(count('none') ? [{ id: 'none' as const, label: `Not answered (${count('none')})` }] : []),
           ]
           const shown = reviewFilter === 'all' ? all : all.filter((i) => status(i) === reviewFilter)
           return (
@@ -541,6 +579,7 @@ function QuizPage({
                             {hints > 0 && <span className="sg-qreview-hints">{hints} hint{hints === 1 ? '' : 's'}</span>}
                             {st === 'correct' && <b className="sg-qreview-ok">✓ Correct</b>}
                             {st === 'wrong' && <b className="sg-qreview-bad">✗ Wrong · You chose {letter(answers[i + 1].selected)}</b>}
+                            {st === 'skipped' && <b className="sg-qreview-none">↷ Skipped</b>}
                             {st === 'none' && <b className="sg-qreview-none">Not answered</b>}
                           </span>
                         </button>
@@ -610,16 +649,24 @@ function QuizPage({
         <div className="sg-qnav-dots">
           {questions.map((item, i) => {
             const a = answers[i + 1]
+            const sk = skipped.includes(i + 1)
+            // Locked: after the frontier, during an attempt (never while reviewing a finished quiz).
+            const locked = !finished && i > frontier
+            const lockText = `Question ${i + 1}, locked – answer or skip question ${frontier + 1} first`
             return (
               <button
                 key={i}
-                className={`sg-qnav-dot ${bloomClass(item)} ${i === index ? 'sg-qnav-current' : ''} ${a ? 'sg-qnav-answered' : ''}`}
+                className={`sg-qnav-dot ${bloomClass(item)} ${i === index ? 'sg-qnav-current' : ''} ${a ? 'sg-qnav-answered' : ''} ${sk ? 'sg-qnav-skipped' : ''} ${locked ? 'sg-qnav-locked' : ''}`}
                 aria-current={i === index ? 'step' : undefined}
-                aria-label={`Question ${i + 1}, ${bloomOf(item)}${a ? (a.correct ? ', correct' : ', wrong') : ''}`}
-                onClick={() => setIndex(i)}
+                aria-disabled={locked || undefined}
+                title={locked ? lockText : undefined}
+                aria-label={locked ? lockText : `Question ${i + 1}, ${bloomOf(item)}${a ? (a.correct ? ', correct' : ', wrong') : sk ? ', skipped' : ''}`}
+                onClick={() => { if (!locked) setIndex(i) }}
               >
                 {i + 1}
                 {a && <i className={a.correct ? 'sg-qnav-ok' : 'sg-qnav-bad'} aria-hidden="true">{a.correct ? '✓' : '✗'}</i>}
+                {sk && <i className="sg-qnav-skip" aria-hidden="true">↷</i>}
+                {locked && <i className="sg-qnav-lock" aria-hidden="true"><Icon name="lock" size={9} /></i>}
               </button>
             )
           })}
@@ -634,15 +681,18 @@ function QuizPage({
         label={`Question ${n} of ${total}`}
         selected={answers[n]?.selected}
         locked={finished}
+        skipped={skipped.includes(n)}
+        onSkip={finished || reviewing ? undefined : () => { onSkip(index); if (index < total - 1) setIndex(index + 1) }}
         onPick={(o) => onAnswer(index, o)}
         hintsUsed={hintCounts[n] || 0}
         onHint={() => onHint(index)}
         prev={index > 0 ? () => setIndex(index - 1) : undefined}
-        next={index < total - 1 ? () => setIndex(index + 1) : undefined}
+        // ">" stays disabled on the frontier question until it is answered or skipped.
+        next={index < total - 1 && (finished || index < frontier) ? () => setIndex(index + 1) : undefined}
         // "Finish quiz" replaces the ">" arrow on the last question; once every question is answered
         // it also shows in the footer on any question.
         finishButton={
-          !reviewing && !finished && index === total - 1 ? (
+          !reviewing && !finished && index === total - 1 && isDone(index) ? (
             <button className="sg-primary-btn sg-qfinish" onClick={finish}>Finish quiz</button>
           ) : undefined
         }
@@ -651,8 +701,8 @@ function QuizPage({
             <button className="sg-primary-btn" onClick={() => { setReviewing(false); setView('summary') }}>Back to summary</button>
           ) : (
             <>
-              <span className="sg-qcount">{answeredCount} of {total} answered</span>
-              {answeredCount === total && index !== total - 1 && (
+              <span className="sg-qcount">{answeredCount} answered · {skippedCount} skipped · {total} total</span>
+              {frontier === total && index !== total - 1 && (
                 <button className="sg-primary-btn" onClick={finish}>Finish quiz</button>
               )}
             </>
@@ -776,6 +826,7 @@ export default function StudentApp({
   const lessonIndex = Math.max(0, lessons.findIndex((l) => l.id === lessonId))
   const lesson = lessons[lessonIndex]
   const answers = (lesson && progress.answers[lesson.id]) || {}
+  const skippedList = (lesson && progress.skipped?.[lesson.id]) || []
 
   const lessonProgress = (l: StudentLesson) => {
     if (!l.questions.length) return 0
@@ -816,13 +867,25 @@ export default function StudentApp({
   const answerQuestion = (index: number, selected: number) => {
     if (!lesson) return
     const number = index + 1
-    if (answers[number] || progress.quizResults?.[lesson.id]) return
+    if (answers[number] || skippedList.includes(number) || progress.quizResults?.[lesson.id]) return
     const updated = { ...answers, [number]: { selected, correct: selected === lesson.questions[index].correct } }
     setProgress((current) => ({ ...current, answers: { ...current.answers, [lesson.id]: updated } }))
     // Tell the student when this answer takes their score to 50% and opens the next lesson.
     const correct = (a: Record<string, { correct: boolean }>) => Object.values(a).filter((x) => x.correct).length
     const pass = lesson.questions.length / 2
     if (correct(answers) < pass && correct(updated) >= pass && lessonIndex < lessons.length - 1) setToast(`Lesson ${lessonIndex + 2} unlocked!`)
+  }
+  // Skip a question for this attempt: final, scores as not correct. Hints already used still count.
+  const skipQuestion = (index: number) => {
+    if (!lesson) return
+    const number = index + 1
+    if (answers[number] || skippedList.includes(number) || progress.quizResults?.[lesson.id]) return
+    setProgress((current) => {
+      const list = current.skipped?.[lesson.id] || []
+      if (list.includes(number)) return current
+      return { ...current, skipped: { ...current.skipped, [lesson.id]: [...list, number] } }
+    })
+    setToast(`Question ${number} skipped.`)
   }
   // One more hint for a question (at most 2), counted per question.
   const addHint = (index: number) => {
@@ -1099,20 +1162,23 @@ export default function StudentApp({
           key={lesson.id}
           lesson={lesson}
           answers={answers}
+          skipped={skippedList}
           hintCounts={progress.hintCounts?.[lesson.id] || {}}
           result={progress.quizResults?.[lesson.id]}
           onAnswer={answerQuestion}
+          onSkip={skipQuestion}
           onHint={addHint}
           onFinish={saveQuizResult}
           onBackToLesson={() => openContent()}
           onRetake={() =>
-            // A fresh attempt: clear this quiz's answers, hints and saved result.
+            // A fresh attempt: clear this quiz's answers, skips, hints and saved result.
             setProgress((c) => {
               const results = { ...c.quizResults }
               delete results[lesson.id]
               return {
                 ...c,
                 answers: { ...c.answers, [lesson.id]: {} },
+                skipped: { ...c.skipped, [lesson.id]: [] },
                 hintCounts: { ...c.hintCounts, [lesson.id]: {} },
                 quizResults: results,
               }

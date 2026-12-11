@@ -4694,6 +4694,8 @@ type QuestionResult = {
   question: Question;
   number: number;
   answered: boolean;
+  // Skipped in the quiz: not answered and not correct (hints used before skipping still count).
+  skipped: boolean;
   correct: boolean;
   chosen: number | null;
   hints: number;
@@ -4703,6 +4705,8 @@ type StudentDetail = {
   results: QuestionResult[];
   score: number;
   answered: number;
+  // Numbers of the questions the student skipped.
+  skipped: number[];
   partsRead: number;
   readingMin: number;
   quizMin: number;
@@ -4718,11 +4722,45 @@ const seeded = (seed: number) => () => {
 };
 // A student's score in this quiz: the demo score, never more than the quiz has questions.
 const studentScore = (s: DemoStudent, total: number) => Math.min(s.score, total);
+// Seed from text (FNV-1a), so "student + lesson" always gives the same numbers.
+const hashSeed = (text: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+const ACTIVE_RECENT = ["Today", "Today", "Yesterday", "22 Nov", "21 Nov", "20 Nov"];
+const ACTIVE_OLDER = ["Yesterday", "21 Nov", "19 Nov", "17 Nov", "14 Nov", "11 Nov", "8 Nov"];
+// One lesson's demo rows: each student keeps a steady ability across lessons, and later lessons
+// (higher topic number) have fewer finished students, lower completion and slightly lower scores.
+function lessonStudents(lesson: Lesson, total: number): DemoStudent[] {
+  const step = Math.max(0, lesson.topic - 1);
+  return demoData.students.map((base) => {
+    const ability = 0.3 + seeded(base.id * 31 + 5)() * 0.65;
+    const rand = seeded(hashSeed(`${base.id}:${lesson.id}`));
+    const reach = ability + (rand() - 0.5) * 0.55 + 0.3 - step * 0.14;
+    const status = reach < 0.18 ? "Not started" : reach > 0.88 ? "Completed" : "In progress";
+    const completion =
+      status === "Completed" ? 100 : status === "Not started" ? 0 : Math.round(12 + ((reach - 0.18) / 0.7) * 80);
+    const accuracy = Math.min(1, Math.max(0.25, 0.4 + ability * 0.55 + (rand() - 0.5) * 0.3 - step * 0.04));
+    const reached = status === "Completed" ? total : Math.round((completion / 100) * total);
+    const score = status === "Not started" ? 0 : Math.min(reached, Math.round(accuracy * reached));
+    const r = rand();
+    const when =
+      status === "Not started"
+        ? "—"
+        : status === "Completed"
+          ? ACTIVE_OLDER[Math.min(ACTIVE_OLDER.length - 1, Math.floor(r * 3) + Math.max(0, 3 - step))]
+          : ACTIVE_RECENT[Math.floor(r * ACTIVE_RECENT.length)];
+    const lastActive =
+      when === "Today" ? `Today, ${String(8 + Math.floor(rand() * 8)).padStart(2, "0")}:${String(Math.floor(rand() * 60)).padStart(2, "0")}` : when;
+    return { ...base, status, completion, score, lastActive } as DemoStudent;
+  });
+}
 
 // Demo answers for one student, built from their table row (status, completion, score) and the quiz itself:
 // questions are answered in order, easier Bloom's levels are more likely right, and wrong answers pick the
 // option most of the class chose wrongly. Hints and times follow how hard each question was for them.
-function buildStudentDetail(s: DemoStudent, questions: Question[], partCount: number): StudentDetail {
+function buildStudentDetail(s: DemoStudent, questions: Question[], partCount: number, lessonId = ""): StudentDetail {
   const total = questions.length,
     started = s.status !== "Not started";
   const answeredCount = !started
@@ -4735,10 +4773,30 @@ function buildStudentDetail(s: DemoStudent, questions: Question[], partCount: nu
     ? 0
     : s.status === "Completed"
       ? partCount
-      : Math.min(partCount, Math.max(1, Math.round((s.completion / 100) * partCount)));
-  const rand = seeded(s.id * 7919);
+      : Math.max(1, Math.min(partCount - 1, Math.round((s.completion / 100) * partCount)));
+  const rand = seeded(hashSeed(`${s.id}:${lessonId}:answers`));
+  // Skips (0–3), mostly on higher Bloom's levels. Questions are reached in order, so skipped questions sit
+  // among the reached ones: for a student still in progress they are extra (the answered count and score stay
+  // as in the table); a student who completed the quiz can only have skipped questions they didn't get right.
+  const skipRand = seeded(hashSeed(`${s.id}:${lessonId}:skips`));
+  const skipCount = !started
+    ? 0
+    : Math.min(
+        [0, 1, 2, 2, 3, 1][Math.floor(skipRand() * 6)],
+        // Still in progress: at most about one skip per three questions answered so far.
+        s.status === "Completed" ? total - score : Math.min(total - answeredCount, Math.ceil(answeredCount / 3)),
+      );
+  const reached = Math.min(total, answeredCount + (s.status === "Completed" ? 0 : skipCount));
+  const skipSet = new Set(
+    questions
+      .slice(0, reached)
+      .map((q, i) => [q.level + skipRand() * 2.5, i] as const)
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, skipCount)
+      .map(([, i]) => i),
+  );
   // Rank answered questions from "easiest for this student" to hardest; the first `score` are correct.
-  const difficulty = questions.map((q, i) => (i < answeredCount ? q.level + rand() * 3 : Infinity));
+  const difficulty = questions.map((q, i) => (i < reached && !skipSet.has(i) ? q.level + rand() * 3 : Infinity));
   const order = difficulty
     .map((d, i) => [d, i] as const)
     .filter(([d]) => d !== Infinity)
@@ -4748,8 +4806,22 @@ function buildStudentDetail(s: DemoStudent, questions: Question[], partCount: nu
   let hints = 0;
   const results = questions.map((q, i): QuestionResult => {
     const r = rand();
-    if (i >= answeredCount)
-      return { question: q, number: i + 1, answered: false, correct: false, chosen: null, hints: 0, seconds: 0 };
+    if (i >= reached)
+      return { question: q, number: i + 1, answered: false, skipped: false, correct: false, chosen: null, hints: 0, seconds: 0 };
+    if (skipSet.has(i)) {
+      const used = Math.min(q.hint2 ? 2 : q.hint ? 1 : 0, r < 0.4 ? 0 : 1);
+      hints += used;
+      return {
+        question: q,
+        number: i + 1,
+        answered: false,
+        skipped: true,
+        correct: false,
+        chosen: null,
+        hints: used,
+        seconds: Math.round(25 + q.level * 6 + used * 20 + rand() * 30),
+      };
+    }
     const correct = correctSet.has(i),
       maxHints = q.hint2 ? 2 : q.hint ? 1 : 0;
     const used = Math.min(
@@ -4766,6 +4838,7 @@ function buildStudentDetail(s: DemoStudent, questions: Question[], partCount: nu
       question: q,
       number: i + 1,
       answered: true,
+      skipped: false,
       correct,
       chosen: correct ? q.correct : (wrong[0] ?? null),
       hints: used,
@@ -4776,7 +4849,8 @@ function buildStudentDetail(s: DemoStudent, questions: Question[], partCount: nu
   return {
     results,
     score,
-    answered: answeredCount,
+    answered: reached - skipSet.size,
+    skipped: results.filter((x) => x.skipped).map((x) => x.number),
     partsRead,
     readingMin: partsRead ? Math.round(partsRead * (4 + rand() * 3)) : 0,
     quizMin: Math.round(quizSeconds / 60),
@@ -4809,6 +4883,7 @@ function buildInsights(first: string, d: StudentDetail, parts: string[]) {
       answered: rs.filter((r) => r.answered).length,
       correct: rs.filter((r) => r.correct).length,
       hints: rs.reduce((n, r) => n + r.hints, 0),
+      skipped: rs.filter((r) => r.skipped).length,
     };
   });
   const asked = levels.filter((l) => l.answered > 0);
@@ -4827,6 +4902,22 @@ function buildInsights(first: string, d: StudentDetail, parts: string[]) {
   }
   if (d.hints === 0 && d.answered > 0 && strengths.length < 2) strengths.push("Worked through the quiz without using any hints");
   const wrong = d.results.filter((r) => r.answered && !r.correct);
+  // Two or more skips in one Bloom's level: listed first, with a matching action.
+  const skipNeeds: Record<string, string> = {
+    Remember: "recalling the key facts",
+    Understand: "explaining the ideas",
+    Apply: "using the methods",
+    Analyse: "breaking problems down",
+    Evaluate: "judging claims",
+    Create: "building their own examples",
+  };
+  const skippedLevels = levels.filter((l) => l.skipped >= 2);
+  skippedLevels.forEach((l) => {
+    needs.push(
+      `Skipped ${l.skipped === l.total ? (l.total === 2 ? "both" : "all") : l.skipped} ${l.name} questions – may need support ${skipNeeds[l.name] ?? "with this level"}`,
+    );
+    actions.push(`Work through one ${l.name} question with ${first}, step by step`);
+  });
   const weakest = [...asked].filter((l) => l.correct < l.answered).sort((a, b) => a.correct / a.answered - b.correct / b.answered);
   if (weakest.length) {
     const lvl = weakest[0],
@@ -4838,7 +4929,7 @@ function buildInsights(first: string, d: StudentDetail, parts: string[]) {
   const twoHints = d.results.filter((r) => r.hints >= 2);
   if (twoHints.length) needs.push(`Needed both hints on ${listNames(twoHints.map((r) => `Q${r.number}`))}`);
   else if (wrong.length > 1 && needs.length < 2) needs.push(`${wrong.length} wrong answers in total – check the misconceptions in the table`);
-  const unanswered = d.results.filter((r) => !r.answered);
+  const unanswered = d.results.filter((r) => !r.answered && !r.skipped);
   if (unanswered.length && needs.length < 2)
     needs.push(`Hasn't answered ${unanswered.length === 1 ? `Q${unanswered[0].number}` : `Q${unanswered[0].number}–Q${unanswered[unanswered.length - 1].number}`} yet`);
   if (!needs.length) needs.push("Nothing stands out – every answered question was correct");
@@ -4861,32 +4952,64 @@ function buildInsights(first: string, d: StudentDetail, parts: string[]) {
   return { strengths: strengths.slice(0, 2), needs: needs.slice(0, 2), actions: actions.slice(0, 2), levels };
 }
 
+// Insights for a lesson without a published quiz: based on reading only.
+function readingInsights(first: string, d: StudentDetail, parts: string[]) {
+  const total = parts.length,
+    done = d.partsRead >= total;
+  const strengths = [
+    done ? `Read all ${total} parts of the lesson` : `Has read ${d.partsRead} of ${total} parts so far`,
+    `Spent about ${d.readingMin} min reading`,
+  ];
+  const needs = done
+    ? ["Nothing stands out yet – there is no quiz to check understanding"]
+    : [`Hasn't read “${parts[d.partsRead] ?? parts[parts.length - 1]}” yet`];
+  const actions = [
+    done ? `Ask ${first} to summarise the lesson in three points` : `Encourage ${first} to finish the lesson`,
+    "Publish a quiz to check understanding",
+  ];
+  return { strengths, needs, actions, levels: [] as { name: string; total: number; correct: number }[] };
+}
+
 function ProgressPage({ subject, lesson, quiz, parts, goBack, goDashboard, toast }: any) {
   const [search, setSearch] = useState(""),
     [sort, setSort] = useState<{ key: string; dir: number }>({ key: "name", dir: 1 }),
     [selectedId, setSelectedId] = useState<number | null>(null);
-  // Students take the published quiz; before it is published, use the teacher's working copy.
-  const questions: Question[] = quiz.published ?? quiz.questions,
-    total = questions.length;
+  // Students only see the published quiz: no published copy means no quiz yet.
+  const questions: Question[] = quiz.published ?? [],
+    total = questions.length,
+    hasQuiz = total > 0;
+  // This lesson's own demo rows (seeded by student + lesson).
+  const roster = useMemo(() => lessonStudents(lesson, total), [lesson, total]);
+  // Skips per student come from the same demo builder as the student detail page.
+  const skipsOf = useMemo(() => {
+    const m: Record<number, number> = {};
+    roster.forEach((s) => (m[s.id] = buildStudentDetail(s, questions, parts.length, lesson.id).skipped.length));
+    return m;
+  }, [roster, questions, parts.length, lesson.id]);
   const students = useMemo(
     () =>
-      demoData.students
+      roster
+        .map((s) => ({ ...s, skipped: skipsOf[s.id] ?? 0 }))
         .filter((s) => s.name.toLowerCase().includes(search.toLowerCase()))
         .sort((a: any, b: any) => {
           const x = a[sort.key],
             y = b[sort.key];
           return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir;
         }),
-    [search, sort],
+    [roster, search, sort, skipsOf],
   );
   const sortBy = (key: string) => setSort((s) => ({ key, dir: s.key === key ? -s.dir : 1 }));
-  const avg = Math.round(
-      demoData.students.reduce((n, s) => n + s.completion, 0) / demoData.students.length,
-    ),
-    score = (
-      demoData.students.reduce((n, s) => n + studentScore(s, total), 0) / demoData.students.length
-    ).toFixed(1);
-  const selected = demoData.students.find((s) => s.id === selectedId);
+  // Summary cards: from this lesson's rows. Quiz averages count only students who started.
+  const begun = roster.filter((s) => s.status !== "Not started"),
+    notStarted = roster.length - begun.length;
+  const avg = Math.round(roster.reduce((n, s) => n + s.completion, 0) / roster.length),
+    score = begun.length
+      ? (begun.reduce((n, s) => n + studentScore(s, total), 0) / begun.length).toFixed(1)
+      : "0",
+    avgSkips = begun.length
+      ? (begun.reduce((n, s) => n + (skipsOf[s.id] ?? 0), 0) / begun.length).toFixed(1)
+      : "0";
+  const selected = roster.find((s) => s.id === selectedId);
   const pageTitle = `${lesson.title} – Student Progress`;
   if (selected)
     return (
@@ -4904,6 +5027,7 @@ function ProgressPage({ subject, lesson, quiz, parts, goBack, goDashboard, toast
         <StudentDetailPage
           key={selected.id}
           student={selected}
+          lessonId={lesson.id}
           questions={questions}
           parts={parts}
           back={() => setSelectedId(null)}
@@ -4923,9 +5047,19 @@ function ProgressPage({ subject, lesson, quiz, parts, goBack, goDashboard, toast
       <main className="page progress-page">
         <div className="section-title compact-title">
           <h1>Student Progress</h1>
-          <button className="button secondary">Export report</button>
+          {parts.length > 0 && <button className="button secondary">Export report</button>}
         </div>
-        <div className="summary-grid">
+        {parts.length === 0 ? (
+          <section className="sd-empty">
+            <span>
+              <Icon name="book" />
+            </span>
+            <h2>Students can't see this lesson yet.</h2>
+            <p className="sd-empty-note">Publish at least one part to start tracking progress.</p>
+          </section>
+        ) : (
+        <>
+        <div className="summary-grid five">
           {[
             {
               label: "Students following",
@@ -4936,11 +5070,22 @@ function ProgressPage({ subject, lesson, quiz, parts, goBack, goDashboard, toast
             { label: "Average completion", value: `${avg}%`, note: "+8% this week", icon: "chart" },
             {
               label: "Average quiz score",
-              value: total ? `${score}/${total}` : "—",
-              note: "Class average",
+              value: hasQuiz ? `${score}/${total}` : "No quiz yet",
+              note: hasQuiz ? "Students who started" : "Publish a quiz to see scores",
               icon: "check",
             },
-            { label: "Students not started", value: "2", note: "Need attention", icon: "clock" },
+            {
+              label: "Students not started",
+              value: String(notStarted),
+              note: notStarted ? "Need attention" : "Everyone has started",
+              icon: "clock",
+            },
+            {
+              label: "Average skips per student",
+              value: hasQuiz ? avgSkips : "No quiz yet",
+              note: hasQuiz ? "Students who started" : "Skips show once a quiz is published",
+              icon: "redo",
+            },
           ].map((x, i) => (
             <div className={`summary-card sum-${i}`} key={x.label}>
               <span>
@@ -4977,6 +5122,7 @@ function ProgressPage({ subject, lesson, quiz, parts, goBack, goDashboard, toast
                     ["name", "Student name"],
                     ["completion", "Completion"],
                     ["score", "Quiz score"],
+                    ["skipped", "Skipped"],
                     ["lastActive", "Last active"],
                     ["status", "Status"],
                   ].map(([key, label]) => (
@@ -5017,8 +5163,11 @@ function ProgressPage({ subject, lesson, quiz, parts, goBack, goDashboard, toast
                       </div>
                     </td>
                     <td>
-                      <strong>{s.score && total ? `${studentScore(s, total)}/${total}` : "—"}</strong>
+                      <strong>
+                        {hasQuiz && s.status !== "Not started" ? `${studentScore(s, total)}/${total}` : "—"}
+                      </strong>
                     </td>
+                    <td>{hasQuiz && s.status !== "Not started" ? s.skipped : "—"}</td>
                     <td>{s.lastActive}</td>
                     <td>
                       <span
@@ -5036,6 +5185,8 @@ function ProgressPage({ subject, lesson, quiz, parts, goBack, goDashboard, toast
             </table>
           </div>
         </section>
+        </>
+        )}
       </main>
     </>
   );
@@ -5043,12 +5194,14 @@ function ProgressPage({ subject, lesson, quiz, parts, goBack, goDashboard, toast
 
 function StudentDetailPage({
   student,
+  lessonId,
   questions,
   parts,
   back,
   toast,
 }: {
   student: DemoStudent;
+  lessonId: string;
   questions: Question[];
   parts: string[];
   back: () => void;
@@ -5057,16 +5210,20 @@ function StudentDetailPage({
   const first = student.name.split(" ")[0],
     total = questions.length;
   const detail = useMemo(
-    () => buildStudentDetail(student, questions, parts.length),
-    [student, questions, parts.length],
+    () => buildStudentDetail(student, questions, parts.length, lessonId),
+    [student, questions, parts.length, lessonId],
   );
-  const insights = useMemo(() => buildInsights(first, detail, parts), [first, detail, parts]);
+  const hasQuiz = total > 0;
+  const insights = useMemo(
+    () => (hasQuiz ? buildInsights(first, detail, parts) : readingInsights(first, detail, parts)),
+    [hasQuiz, first, detail, parts],
+  );
   const [sort, setSort] = useState<{ key: "number" | "result" | "hints"; dir: number }>({
       key: "number",
       dir: 1,
     }),
     [editing, setEditing] = useState(false);
-  const rank = (r: QuestionResult) => (r.correct ? 0 : r.answered ? 1 : 2);
+  const rank = (r: QuestionResult) => (r.correct ? 0 : r.answered ? 1 : r.skipped ? 2 : 3);
   const rows = [...detail.results].sort((a, b) => {
     const v =
       sort.key === "result"
@@ -5109,19 +5266,28 @@ function StudentDetailPage({
         </section>
       ) : (
         <>
-          <div className="summary-grid sd-stats">
+          <div className="summary-grid five sd-stats">
             <div className="summary-card sum-2">
               <span>
                 <Icon name="check" />
               </span>
               <div>
                 <small>Quiz score</small>
-                <strong>
-                  {detail.score}/{total}
-                </strong>
-                <em>
-                  {pct}%{detail.answered < total ? ` · ${detail.answered} of ${total} answered` : ""}
-                </em>
+                {hasQuiz ? (
+                  <>
+                    <strong>
+                      {detail.score}/{total}
+                    </strong>
+                    <em>
+                      {pct}%{detail.answered < total ? ` · ${detail.answered} of ${total} answered` : ""}
+                    </em>
+                  </>
+                ) : (
+                  <>
+                    <strong>No quiz yet</strong>
+                    <em>Nothing to score</em>
+                  </>
+                )}
               </div>
             </div>
             <div className="summary-card sum-1">
@@ -5144,9 +5310,15 @@ function StudentDetailPage({
               </span>
               <div>
                 <small>Average hints per question</small>
-                <strong>{detail.answered ? (detail.hints / detail.answered).toFixed(1) : "0"}</strong>
+                <strong>
+                  {!hasQuiz
+                    ? "—"
+                    : detail.answered + detail.skipped.length
+                      ? (detail.hints / (detail.answered + detail.skipped.length)).toFixed(1)
+                      : "0"}
+                </strong>
                 <em>
-                  {detail.hints} {detail.hints === 1 ? "hint" : "hints"} in total
+                  {hasQuiz ? `${detail.hints} ${detail.hints === 1 ? "hint" : "hints"} in total` : "No quiz yet"}
                 </em>
               </div>
             </div>
@@ -5162,9 +5334,29 @@ function StudentDetailPage({
                 </em>
               </div>
             </div>
+            <div className="summary-card sum-4">
+              <span>
+                <Icon name="redo" />
+              </span>
+              <div>
+                <small>Questions skipped</small>
+                <strong>
+                  {hasQuiz ? detail.skipped.length : "—"}
+                  {detail.skipped.length ? ` – ${detail.skipped.map((n) => `Q${n}`).join(", ")}` : ""}
+                </strong>
+                <em>{!hasQuiz ? "No quiz yet" : detail.skipped.length ? "Counted as not correct" : "No skips"}</em>
+              </div>
+            </div>
           </div>
           <div className="sd-columns">
             <div className="sd-main">
+              {!hasQuiz ? (
+                <section className="sd-card sd-noquiz">
+                  <h2>Quiz</h2>
+                  <p>This lesson has no published quiz yet.</p>
+                </section>
+              ) : (
+              <>
               <section className="sd-card">
                 <h2>Bloom’s levels</h2>
                 <div className="sd-levels">
@@ -5222,7 +5414,9 @@ function StudentDetailPage({
                             <MathText text={r.question.text} />
                           </td>
                           <td>
-                            {!r.answered ? (
+                            {r.skipped ? (
+                              <span className="sd-result none">↷ Skipped</span>
+                            ) : !r.answered ? (
                               <span className="sd-result none">Not answered</span>
                             ) : r.correct ? (
                               <span className="sd-result good">✓ Correct</span>
@@ -5240,14 +5434,16 @@ function StudentDetailPage({
                               </>
                             )}
                           </td>
-                          <td>{r.answered ? r.hints : "—"}</td>
-                          <td>{r.answered ? formatSeconds(r.seconds) : "—"}</td>
+                          <td>{r.answered || r.skipped ? r.hints : "—"}</td>
+                          <td>{r.answered || r.skipped ? formatSeconds(r.seconds) : "—"}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               </section>
+              </>
+              )}
             </div>
             <aside className="sd-insights">
               <div className="sd-insights-head">
@@ -5656,11 +5852,11 @@ export default function App() {
             subject={subject}
             lesson={lesson}
             quiz={quiz}
-            // Lesson parts students can read (published), without the "Subpart N – " prefix.
-            parts={(subparts.some((sp) => sp.status === "Published")
-              ? subparts.filter((sp) => sp.status === "Published")
-              : subparts
-            ).map((sp) => sp.title.replace(/^Subpart \d+ – /, ""))}
+            // Lesson parts students can read (published only), without the "Subpart N – " prefix.
+            // None published: Student Progress shows an empty state.
+            parts={subparts
+              .filter((sp) => (sp.versions ?? []).some((v: { status: string }) => v.status === "Published"))
+              .map((sp) => sp.title.replace(/^Subpart \d+ – /, ""))}
             goBack={goSubject}
             goDashboard={dashboard}
             toast={toast}
