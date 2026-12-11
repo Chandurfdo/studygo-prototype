@@ -4626,6 +4626,31 @@ function QuizBuilder({
                 </div>
               );
             })}
+            {/* Bottom bar: as wide as the questions column, so it never goes under the AI panel. */}
+            <div className="sticky-actions">
+              <div>
+                <StatusBadge status={status} />
+                <span>{questions.length} questions ready</span>
+                {quiz.published && status !== "Published" && (
+                  <small className="quiz-note">Students see the last published version</small>
+                )}
+              </div>
+              <div>
+                <button
+                  className="button secondary"
+                  onClick={() => {
+                    // Only the working copy is saved; students keep the published copy.
+                    setQuiz(withStatus);
+                    toast("Quiz draft saved");
+                  }}
+                >
+                  Save as a Draft
+                </button>
+                <button className="button primary" onClick={() => setPublish(true)}>
+                  Publish to Students
+                </button>
+              </div>
+            </div>
           </section>
           <SidePanel
             columnsRef={columnsRef}
@@ -4646,30 +4671,6 @@ function QuizBuilder({
               },
             }}
           />
-        </div>
-        <div className="sticky-actions">
-          <div>
-            <StatusBadge status={status} />
-            <span>{questions.length} questions ready</span>
-            {quiz.published && status !== "Published" && (
-              <small className="quiz-note">Students see the last published version</small>
-            )}
-          </div>
-          <div>
-            <button
-              className="button secondary"
-              onClick={() => {
-                // Only the working copy is saved; students keep the published copy.
-                setQuiz(withStatus);
-                toast("Quiz draft saved");
-              }}
-            >
-              Save as a Draft
-            </button>
-            <button className="button primary" onClick={() => setPublish(true)}>
-              Publish to Students
-            </button>
-          </div>
         </div>
       </main>
       {publish && (

@@ -4900,3 +4900,17 @@ body.panel-resizing * {
   font-size: 13px;
   color: var(--muted);
 }
+/* Quiz builder: bottom bar sits in the questions column (follows the divider, never under the AI panel),
+   sticky at the bottom with the lesson editor card's corners and shadow. */
+.quiz-columns .editor-main > .sticky-actions {
+  margin: 22px 0 0;
+  bottom: 16px;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px #27345708;
+}
+@media (min-width: 1001px) {
+  /* AI panel runs from below the breadcrumbs to 16px above the screen bottom, level with the bar. */
+  .quiz-columns .side-tabs-panel {
+    height: calc(100vh - 142px);
+  }
+}
