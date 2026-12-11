@@ -68,6 +68,9 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
     book: <><path d="M4 19a2 2 0 0 1 2-2h14V4H6a2 2 0 0 0-2 2z" /><path d="M4 6v13M8 8h8M8 12h6" /></>,
     quiz: <><path d="M9 11a3 3 0 1 1 4 2.8V16M12 20h.01" /><circle cx="12" cy="12" r="10" /></>,
     send: <><path d="m22 2-7 20-4-9-9-4z" /><path d="M22 2 11 13" /></>,
+    sparkle: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z" /><path d="M19 3v4M17 5h4" /></>,
+    smile: <><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /><path d="M9 9.5h.01M15 9.5h.01" /></>,
+    close: <path d="M18 6 6 18M6 6l12 12" />,
   }
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -116,6 +119,181 @@ function Chatbot({ name, lesson, questionHint, isQuiz }: { name: string; lesson:
   )
 }
 
+// ---------- Study Buddy (lesson page) ----------
+// Demo answers only (no backend): picked by keyword, using only the part the student is reading.
+type BuddyMessage = { from: 'buddy' | 'student'; text: string; bullets?: string[]; chips?: string[] }
+const BUDDY_CHIPS = ['Explain this part simply', 'Give me an example', "I'm stuck – give me a hint", 'Summarise this part']
+const PREREQ_CHIPS = ['Yes, continue', 'Review Introduction to Powers']
+type PartAnswers = { simple: string; example: string; hint: string; summary: string[] }
+// Written for the three parts of the Powers lesson; matched by part title.
+const POWERS_ANSWERS: Record<string, PartAnswers> = {
+  'introduction to powers': {
+    simple: 'A power is a short way to write the same number multiplied again and again. In 2<sup>5</sup>, 2 is the base (the number we multiply) and 5 is the exponent (how many times we use it). So 2<sup>5</sup> = 2 × 2 × 2 × 2 × 2.',
+    example: 'Write 7 × 7 × 7 × 7 as a power. Step 1: the number being multiplied is 7, so the base is 7. Step 2: count the 7s – there are 4, so the exponent is 4. Step 3: the answer is 7<sup>4</sup>.',
+    hint: 'Ask yourself two things: which number is being multiplied (that is the base), and how many times does it appear (that is the exponent)? Remember, 2<sup>5</sup> is not 2 × 5.',
+    summary: ['A power is repeated multiplication: 2<sup>5</sup> = 2 × 2 × 2 × 2 × 2.', 'The base is the number multiplied; the exponent says how many times.', '3<sup>2</sup> is “three squared”, 2<sup>3</sup> is “two cubed”, and 10<sup>n</sup> is 1 followed by n zeros.'],
+  },
+  'laws of indices': {
+    simple: 'When two powers have the same base, there are shortcuts. Multiplying? Add the exponents. Dividing? Subtract them. A power of a power? Multiply them.',
+    example: 'Simplify 3<sup>2</sup> × 3<sup>4</sup>. Step 1: check the bases – both are 3, so a law can be used. Step 2: we are multiplying, so add the exponents: 2 + 4 = 6. Step 3: the answer is 3<sup>6</sup>.',
+    hint: 'First check that the bases are the same. Then look at the sign: × means add the exponents, ÷ means subtract them, and a bracket with a power outside means multiply them.',
+    summary: ['Multiply, same base: add the exponents – a<sup>m</sup> × a<sup>n</sup> = a<sup>m+n</sup>.', 'Divide, same base: subtract the exponents – a<sup>m</sup> ÷ a<sup>n</sup> = a<sup>m−n</sup>.', 'Power of a power: multiply the exponents – (a<sup>m</sup>)<sup>n</sup> = a<sup>mn</sup>.'],
+  },
+  'zero and negative powers': {
+    simple: 'Any non-zero number to the power of 0 is 1, so 7<sup>0</sup> = 1. A negative power means “one over” the positive power, so 2<sup>−2</sup> = 1 ÷ 2<sup>2</sup> = ¼. It does not make the answer negative.',
+    example: 'Work out 3<sup>−2</sup>. Step 1: a negative power means “one over”, so 3<sup>−2</sup> = 1 ÷ 3<sup>2</sup>. Step 2: 3<sup>2</sup> = 9. Step 3: the answer is 1/9.',
+    hint: 'Follow the pattern: 2<sup>3</sup> = 8, 2<sup>2</sup> = 4, 2<sup>1</sup> = 2. Each step down divides by 2 – what comes next for 2<sup>0</sup> and 2<sup>−1</sup>?',
+    summary: ['a<sup>0</sup> = 1 for any non-zero number a.', 'A negative power means “one over”: a<sup>−n</sup> = 1 ÷ a<sup>n</sup>.', 'A negative power does not make the answer negative: 2<sup>−2</sup> = ¼, not −4.'],
+  },
+}
+// Other lessons: short answers built from the part's own text.
+const answersFromText = (title: string, html: string): PartAnswers => {
+  const sentences = stripHtml(html).split(/(?<=[.!?])\s+/).filter((s) => s.length > 3)
+  return {
+    simple: sentences.slice(0, 2).join(' ') || `This part is about ${title}.`,
+    example: `Look at the worked example in “${title}”. Try covering the answer and doing each step yourself first.`,
+    hint: `Re-read the first lines of “${title}” and pick out the key idea – then try again.`,
+    summary: sentences.slice(0, 3).length ? sentences.slice(0, 3) : [`This part is about ${title}.`],
+  }
+}
+
+function StudyBuddy({
+  name,
+  lesson,
+  part,
+  openPart,
+  onClose,
+}: {
+  name: string
+  lesson: StudentLesson
+  part: number
+  openPart: (index: number) => void
+  onClose: () => void
+}) {
+  const greeting = (): BuddyMessage => ({
+    from: 'buddy',
+    text: `Hi ${name}! I'm here to help with ${lesson.title}. Ask me anything, or pick a question below.`,
+    chips: BUDDY_CHIPS,
+  })
+  const [messages, setMessages] = useState<BuddyMessage[]>(() => [greeting()])
+  const [input, setInput] = useState('')
+  const [typing, setTyping] = useState(false)
+  const listRef = useRef<HTMLDivElement>(null)
+  const timer = useRef<number | undefined>(undefined)
+  // Parts where the "builds on Introduction to Powers" review has already been shown.
+  const reviewed = useRef<Set<number>>(new Set())
+  useEffect(() => {
+    setMessages([greeting()])
+    reviewed.current = new Set()
+  }, [lesson.id, name])
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  // Keep the newest message in view.
+  useEffect(() => {
+    const list = listRef.current
+    if (list) list.scrollTop = list.scrollHeight
+  }, [messages, typing])
+
+  const section = lesson.sections[Math.min(part, lesson.sections.length - 1)]
+  const title = section?.title ?? lesson.title
+  const answers = POWERS_ANSWERS[title.toLowerCase()] ?? answersFromText(title, section?.html ?? '')
+  const introIndex = lesson.sections.findIndex((s) => s.title.toLowerCase() === 'introduction to powers')
+  const needsIntro = introIndex >= 0 && part > introIndex && ['laws of indices', 'zero and negative powers'].includes(title.toLowerCase())
+
+  const replyTo = (text: string): BuddyMessage => {
+    const q = text.toLowerCase()
+    if (text === PREREQ_CHIPS[0]) return { from: 'buddy', text: `Great! Here's your hint for ${title}: ${answers.hint}` }
+    const stuck = q.includes('hint') || q.includes('stuck') || /don.?t understand/.test(q)
+    if (stuck && needsIntro && !reviewed.current.has(part)) {
+      reviewed.current.add(part)
+      return {
+        from: 'buddy',
+        text: 'This builds on Introduction to Powers. Quick review: in 2<sup>5</sup>, 2 is the base and 5 is how many times we multiply it. Ready to continue?',
+        chips: PREREQ_CHIPS,
+      }
+    }
+    if (stuck) return { from: 'buddy', text: answers.hint }
+    if (q.includes('summar')) return { from: 'buddy', text: `Here's ${title} in 3 points:`, bullets: answers.summary }
+    if (q.includes('example')) return { from: 'buddy', text: answers.example }
+    if (q.includes('simpl') || q.includes('explain')) return { from: 'buddy', text: answers.simple }
+    // Anything else: answer only if it is about words used in this part.
+    const partText = stripHtml(section?.html ?? '').toLowerCase()
+    const words = q.match(/[a-z]{4,}/g) ?? []
+    const stop = ['what', 'does', 'mean', 'this', 'that', 'with', 'about', 'please', 'help', 'have', 'there', 'when', 'where', 'which', 'would', 'could', 'your', 'from']
+    if (words.some((w) => !stop.includes(w) && partText.includes(w))) return { from: 'buddy', text: answers.simple }
+    return {
+      from: 'buddy',
+      text: `That's not in this lesson yet. Try asking your teacher, or ask me about ${lesson.title}.`,
+      chips: BUDDY_CHIPS,
+    }
+  }
+  const send = (raw: string) => {
+    const text = raw.trim()
+    if (!text || typing) return
+    setInput('')
+    setMessages((m) => [...m, { from: 'student', text }])
+    if (text === PREREQ_CHIPS[1]) {
+      openPart(introIndex)
+      setMessages((m) => [...m, { from: 'buddy', text: "I've opened Part 1 – Introduction to Powers. Come back to me when you're ready!" }])
+      return
+    }
+    const reply = replyTo(text)
+    setTyping(true)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      setTyping(false)
+      setMessages((m) => [...m, reply])
+    }, 800)
+  }
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    send(input)
+  }
+  return (
+    <aside className="sg-buddy" aria-label="Study Buddy">
+      <div className="sg-buddy-head">
+        <span className="sg-buddy-avatar" aria-hidden="true"><Icon name="smile" size={22} /></span>
+        <div>
+          <strong>Study Buddy</strong>
+          <small>Based on your teacher's lesson and your progress.</small>
+        </div>
+        <button className="sg-buddy-close" onClick={onClose} aria-label="Close Study Buddy" title="Close"><Icon name="close" size={18} /></button>
+      </div>
+      <div className="sg-buddy-messages" ref={listRef} aria-live="polite">
+        {messages.map((m, i) => (
+          <div key={i} className={`sg-buddy-row sg-buddy-from-${m.from}`}>
+            <div className="sg-buddy-bubble">
+              <p><MathText text={m.text} /></p>
+              {m.bullets && <ul>{m.bullets.map((b) => <li key={b}><MathText text={b} /></li>)}</ul>}
+            </div>
+            {m.chips && (
+              <div className="sg-buddy-chips">
+                {m.chips.map((c) => <button key={c} type="button" disabled={typing} onClick={() => send(c)}>{c}</button>)}
+              </div>
+            )}
+          </div>
+        ))}
+        {typing && (
+          <div className="sg-buddy-row sg-buddy-from-buddy">
+            <div className="sg-buddy-bubble sg-buddy-typing" aria-label="Study Buddy is typing"><i /><i /><i /></div>
+          </div>
+        )}
+      </div>
+      <form className="sg-buddy-input" onSubmit={onSubmit}>
+        <div>
+          <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask about this part…" aria-label="Ask Study Buddy" />
+          <button aria-label="Send" disabled={!input.trim() || typing}><Icon name="send" size={17} /></button>
+        </div>
+        <small>Answers are based on your teacher's lesson.</small>
+      </form>
+    </aside>
+  )
+}
+
+const BUDDY_OPEN_KEY = 'studygo-buddy-open'
+const BUDDY_WIDTH_KEY = 'studygo-buddy-width'
+const BUDDY_DEFAULT = 380
+const BUDDY_MIN = 300
+
 export default function StudentApp({
   userName,
   grade,
@@ -148,6 +326,65 @@ export default function StudentApp({
   const [sort, setSort] = useState('name')
   const [part, setPart] = useState(0)
   const readerRef = useRef<HTMLElement>(null)
+  // Study Buddy panel: open/closed and width are remembered on this device.
+  const [buddyOpen, setBuddyOpen] = useState(() => {
+    try { return localStorage.getItem(BUDDY_OPEN_KEY) === '1' } catch { return false }
+  })
+  const [buddyWidth, setBuddyWidth] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(BUDDY_WIDTH_KEY))
+      return saved >= BUDDY_MIN ? saved : BUDDY_DEFAULT
+    } catch { return BUDDY_DEFAULT }
+  })
+  const [buddyResizing, setBuddyResizing] = useState(false)
+  const learnRef = useRef<HTMLDivElement>(null)
+  const toggleBuddy = (open: boolean) => {
+    setBuddyOpen(open)
+    try { localStorage.setItem(BUDDY_OPEN_KEY, open ? '1' : '0') } catch { /* storage unavailable */ }
+  }
+  const saveBuddyWidth = (w: number) => {
+    setBuddyWidth(w)
+    try { localStorage.setItem(BUDDY_WIDTH_KEY, String(w)) } catch { /* storage unavailable */ }
+  }
+  // Panel width: at least 300px, at most 45% of the lesson area.
+  const clampBuddy = (w: number) => {
+    const max = Math.max(BUDDY_MIN, (learnRef.current?.clientWidth ?? window.innerWidth) * 0.45)
+    return Math.round(Math.min(max, Math.max(BUDDY_MIN, w)))
+  }
+  const startBuddyResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const handle = e.currentTarget,
+      startX = e.clientX,
+      startWidth = buddyWidth
+    let latest = startWidth
+    handle.setPointerCapture(e.pointerId)
+    setBuddyResizing(true)
+    document.body.classList.add('sg-buddy-resizing')
+    const move = (ev: PointerEvent) => {
+      // Dragging left makes the panel wider.
+      latest = clampBuddy(startWidth + (startX - ev.clientX))
+      setBuddyWidth(latest)
+    }
+    const end = () => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', end)
+      handle.removeEventListener('pointercancel', end)
+      handle.removeEventListener('lostpointercapture', end)
+      document.body.classList.remove('sg-buddy-resizing')
+      setBuddyResizing(false)
+      saveBuddyWidth(latest)
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', end)
+    handle.addEventListener('pointercancel', end)
+    handle.addEventListener('lostpointercapture', end)
+  }
+  const resizeBuddyWithKeys = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    saveBuddyWidth(clampBuddy(buddyWidth + (e.key === 'ArrowLeft' ? 20 : -20)))
+  }
 
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(progress)) } catch { /* storage unavailable */ }
@@ -386,8 +623,12 @@ export default function StudentApp({
         ) : (
           <span className="sg-quiz-soon" aria-disabled="true"><Icon name="quiz" size={17} /> Quiz coming soon</span>
         ))}
-        <div className="sg-learn-layout">
-          <section>
+        <div
+          ref={learnRef}
+          className={`sg-learn-flex ${buddyOpen ? 'sg-buddy-open' : ''} ${buddyResizing ? 'sg-buddy-is-resizing' : ''}`}
+          style={{ '--buddy-width': `${buddyWidth}px` } as React.CSSProperties}
+        >
+          <section className="sg-learn-main">
             <article className="sg-content-card sg-reader" ref={readerRef} style={{ '--accent': subject.color, '--fill': readableFill(subject.color) } as React.CSSProperties}>
               <div className="sg-steps-bar">
                 <ol className="sg-steps" aria-label="Lesson parts">
@@ -434,7 +675,29 @@ export default function StudentApp({
               </div>
             </article>
           </section>
-          <Chatbot name={userName} lesson={lesson} isQuiz={false} />
+          {buddyOpen ? (
+            <>
+              <div
+                className="sg-buddy-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize Study Buddy"
+                title="Drag to resize · double-click to reset"
+                tabIndex={0}
+                onPointerDown={startBuddyResize}
+                onKeyDown={resizeBuddyWithKeys}
+                onDoubleClick={() => saveBuddyWidth(clampBuddy(BUDDY_DEFAULT))}
+              >
+                <span aria-hidden="true" />
+              </div>
+              <StudyBuddy name={userName} lesson={lesson} part={current} openPart={goPart} onClose={() => toggleBuddy(false)} />
+            </>
+          ) : (
+            <button className="sg-buddy-fab" onClick={() => toggleBuddy(true)} aria-label="Open Study Buddy">
+              <Icon name="sparkle" size={24} />
+              <span className="sg-buddy-fab-label" aria-hidden="true">Study Buddy</span>
+            </button>
+          )}
         </div>
       </>
     )
