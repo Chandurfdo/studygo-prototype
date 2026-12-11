@@ -4844,3 +4844,8 @@ body.panel-resizing * {
 .dashboard-heading h1 {
   margin: 0;
 }
+/* App name in the header logo stays on one line */
+.brand {
+  white-space: nowrap;
+  flex: none;
+}

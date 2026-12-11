@@ -14,6 +14,9 @@ export const lessonColors = [
 ]
 
 // Bloom's taxonomy levels used by quiz questions (level 1–6 = this order).
+// The app's display name (storage keys keep the old "studygo-" prefix so saved data still loads).
+export const APP_NAME = 'E Nena-Pahana'
+
 export const BLOOM_LEVELS = ['Remember', 'Understand', 'Apply', 'Analyse', 'Evaluate', 'Create'] as const
 export type Bloom = (typeof BLOOM_LEVELS)[number]
 // A quiz question. Text, options, hints and "why" lines may use <sup>/<sub> (rendered by MathText).

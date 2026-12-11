@@ -1,6 +1,6 @@
 import { FormEvent, Fragment, useEffect, useRef, useState } from 'react'
 import { StudentLesson, StudentQuestion, StudentSubject, stripHtml } from './catalog'
-import { BLOOM_LEVELS, Bloom } from '../data'
+import { APP_NAME, BLOOM_LEVELS, Bloom } from '../data'
 import { useClickOutside } from '../useClickOutside'
 import './student.css'
 
@@ -868,7 +868,7 @@ export default function StudentApp({
 
   const header = (
     <header className="sg-topbar">
-      <button className="sg-brand" onClick={() => setScreen('dashboard')}><span><Icon name="logo" /></span><strong>Study Go</strong></button>
+      <button className="sg-brand" onClick={() => setScreen('dashboard')}><span><Icon name="logo" /></span><strong>{APP_NAME}</strong></button>
       <div className="sg-profile-wrap" ref={profileRef}>
         <button className="sg-avatar" aria-label="Profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)}>{userName.slice(0, 1).toUpperCase()}</button>
         {profileOpen && (

@@ -362,3 +362,7 @@ body .sg-preview-banner button:hover{color:#fff}
 .student-app.sg-previewing{padding-top:32px}
 .student-app.sg-previewing .sg-buddy{top:48px;height:calc(100vh - 76px - 64px)}
 @media (max-width:1000px){.student-app.sg-previewing .sg-buddy{top:44px}}
+/* App name in the header logo stays on one line */
+.student-app .sg-brand strong {
+  white-space: nowrap;
+}

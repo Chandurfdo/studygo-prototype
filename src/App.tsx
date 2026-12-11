@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { BLOOM_LEVELS, demoData, lessonColors, Status } from "./data";
+import { APP_NAME, BLOOM_LEVELS, demoData, lessonColors, Status } from "./data";
 import mathsPattern from "./assets/maths-pattern.png";
 import sciencePattern from "./assets/science-pattern.png";
 import authPhoto from "./assets/auth-classroom.jpg";
@@ -428,7 +428,7 @@ function NavBar({
         <span className="brandmark">
           <Icon name="book" size={20} />
         </span>
-        <span>Study Go</span>
+        <span>{APP_NAME}</span>
       </button>
       <div className="navuser" ref={userRef}>
         <span>
@@ -742,7 +742,7 @@ function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
             <span className="brandmark">
               <Icon name="book" size={20} />
             </span>
-            <span>Study Go</span>
+            <span>{APP_NAME}</span>
           </div>
           <div>
             <p className="auth-kicker">LEARNING, TOGETHER</p>
@@ -764,7 +764,7 @@ function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
       <section className="auth-panel">
         <form className="auth-card" onSubmit={submit} noValidate>
           <p className="eyebrow">{mode === "login" ? "WELCOME BACK" : "GET STARTED"}</p>
-          <h1>{mode === "login" ? "Log in to Study Go" : "Create your account"}</h1>
+          <h1>{mode === "login" ? `Log in to ${APP_NAME}` : "Create your account"}</h1>
           <p className="auth-sub">
             {mode === "login"
               ? "Enter your details to continue to your portal."
@@ -844,7 +844,7 @@ function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
           <p className="auth-switch">
             {mode === "login" ? (
               <>
-                New to Study Go?{" "}
+                New to {APP_NAME}?{" "}
                 <button type="button" onClick={() => switchMode("signup")}>
                   Create an account
                 </button>
@@ -5470,6 +5470,11 @@ export default function App() {
     setUser(null);
     setScreen("auth");
   };
+  // Browser tab title: the student portal (also a teacher's preview of it) or the teacher portal.
+  const studentView = !!user && screen !== "auth" && (user.role === "Student" || view === "Student");
+  useEffect(() => {
+    document.title = `${APP_NAME} – ${studentView ? "Student" : "Teacher Portal"}`;
+  }, [studentView]);
   if (!user || screen === "auth")
     return (
       <AuthScreen

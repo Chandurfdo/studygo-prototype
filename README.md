@@ -1,6 +1,6 @@
-# Study Go – Teacher Portal prototype
+# E-Nena Pahana – Teacher Portal prototype
 
-Clickable prototype of the Study Go teacher portal (SparkX '26).
+Clickable prototype of the E-Nena Pahana teacher portal (SparkX '26).
 
 ## Run locally
 ```bash
