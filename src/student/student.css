@@ -121,18 +121,22 @@ h1, h2, h3, p { margin: 0; }
 .sg-subject-no-lessons{font-size:13px;font-weight:600;color:#6b7387}
 @media (prefers-reduced-motion:reduce){.sg-subject-tile{transition:none}}
 
-/* Subject page: compact back + breadcrumb row and "Lessons (n)" row */
-.sg-subject-crumbrow{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:14px;color:#969cad}
-.sg-subject-back{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#4e566a;background:#fff;border:1px solid #dfe2eb}
-.sg-subject-back:hover,.sg-subject-back:focus-visible{color:var(--primary);border-color:currentColor}
-.sg-subject-crumb{color:#626a80;font-weight:600}
-.sg-subject-crumb:hover,.sg-subject-crumb:focus-visible{color:var(--primary);text-decoration:underline}
-.sg-subject-crumbrow strong{color:var(--ink);font-weight:800}
+/* Breadcrumb row on every page: ← back, earlier items as grey links, current page bold */
+.sg-crumbrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;font-size:14px;color:#969cad}
+.sg-crumb-back{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#4e566a;background:#fff;border:1px solid #dfe2eb}
+.sg-crumb-back:hover,.sg-crumb-back:focus-visible{color:var(--primary);border-color:currentColor}
+.sg-crumb{color:#6b7387;font-weight:600}
+.sg-crumb:hover,.sg-crumb:focus-visible{color:var(--primary);text-decoration:underline}
+.sg-crumbrow strong{color:var(--ink);font-weight:800}
 .sg-subject-lessons-top{margin-bottom:16px}
 .sg-subject-lessons-top h2{font-size:22px}
-.sg-app-shell:has(> .sg-subject-crumbrow){padding-top:20px}
+.sg-app-shell:has(> .sg-crumbrow){padding-top:20px}
 
 /* Powers in quiz questions, options, hints and explanations */
 .student-app :is(.sg-quiz-layout,.sg-options,.sg-hint-box,.sg-feedback) :is(sup,sub){font-size:.72em;line-height:0;position:relative;vertical-align:baseline}
 .student-app :is(.sg-quiz-layout,.sg-options,.sg-hint-box,.sg-feedback) sup{top:-.55em}
 .student-app :is(.sg-quiz-layout,.sg-options,.sg-hint-box,.sg-feedback) sub{bottom:-.25em}
+
+/* Step bar: unvisited parts are grey numbers; a finished part keeps its tick even while it is open */
+.sg-step-upcoming .sg-step-dot{background:#eef0f4;border-color:#d3d8e6;color:#6a7287}
+.sg-step-current.sg-step-done .sg-step-dot{background:#22a06b;border-color:#22a06b;color:#fff}

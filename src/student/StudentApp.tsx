@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react'
+import { FormEvent, Fragment, useEffect, useRef, useState } from 'react'
 import { StudentLesson, StudentSubject, stripHtml } from './catalog'
 import './student.css'
 
@@ -258,22 +258,31 @@ export default function StudentApp({
     </header>
   )
 
+  // One row on every page: ← back, then the path. Earlier items are links; the last one is the current page.
+  const crumbItems: { label: string; go?: () => void }[] = [
+    { label: 'My subjects', go: () => setScreen('dashboard') },
+    { label: subject?.name ?? '', go: () => setScreen('subject') },
+    ...(screen === 'content' || screen === 'quiz' ? [{ label: lesson?.title ?? '', go: () => openContent() }] : []),
+    ...(screen === 'quiz' ? [{ label: 'Quiz' }] : []),
+  ]
   const crumbs = (
-    <>
-      <button className="sg-back-link" onClick={goBack}><Icon name="back" size={17} /> Back</button>
-      <div className="sg-breadcrumbs">
-        <button onClick={() => setScreen('dashboard')}>My subjects</button><span>/</span>
-        {screen !== 'subject' && <><button onClick={() => setScreen('subject')}>{subject?.name}</button><span>/</span></>}
-        {screen === 'quiz'
-          ? <button onClick={() => openContent()}>Lesson {lessonIndex + 1}</button>
-          : <span>{screen === 'subject' ? subject?.name : `Lesson ${lessonIndex + 1}`}</span>}
-      </div>
-    </>
+    <nav className="sg-crumbrow" aria-label="Breadcrumb">
+      <button className="sg-crumb-back" onClick={goBack} aria-label="Back" title="Back"><Icon name="back" size={18} /></button>
+      {crumbItems.map((item, i) => {
+        const last = i === crumbItems.length - 1
+        return (
+          <Fragment key={i}>
+            {i > 0 && <span aria-hidden="true">/</span>}
+            {last ? <strong aria-current="page">{item.label}</strong> : <button className="sg-crumb" onClick={item.go}>{item.label}</button>}
+          </Fragment>
+        )
+      })}
+    </nav>
   )
 
   const lessonHeading = (actions?: React.ReactNode) => lesson && (
     <div className="sg-lesson-header" style={{ '--accent': subject.color, '--fill': readableFill(subject.color) } as React.CSSProperties}>
-      <div><p className="sg-lesson-kicker">Lesson {lessonIndex + 1} · {subject.name}</p><h1>{lesson.title}</h1></div>
+      <div><h1>{lesson.title}</h1></div>
       <div className="sg-lesson-actions">{actions}<span className="sg-grade-badge">Grade {grade}</span></div>
     </div>
   )
@@ -318,12 +327,7 @@ export default function StudentApp({
     listed.sort((a, b) => sort === 'name' ? a.value.title.localeCompare(b.value.title) : sort === 'progress' ? lessonProgress(b.value) - lessonProgress(a.value) : a.index - b.index)
     body = (
       <>
-        <nav className="sg-subject-crumbrow" aria-label="Breadcrumb">
-          <button className="sg-subject-back" onClick={() => setScreen('dashboard')} aria-label="Back to My subjects" title="Back to My subjects"><Icon name="back" size={18} /></button>
-          <button className="sg-subject-crumb" onClick={() => setScreen('dashboard')}>My subjects</button>
-          <span aria-hidden="true">/</span>
-          <strong aria-current="page">{subject.name}</strong>
-        </nav>
+        {crumbs}
         <section className="sg-section-top sg-subject-lessons-top">
           <h2>Lessons ({listed.length})</h2>
           <div className="sg-filters">
@@ -365,6 +369,8 @@ export default function StudentApp({
     const section = lesson.sections[current]
     const isLast = current === total - 1
     const hasQuiz = lesson.questions.length > 0
+    // Only parts that still exist count (the teacher may have unpublished a part since).
+    const doneParts = [...new Set(completedParts)].filter((i) => i >= 0 && i < total)
     const finish = () => {
       completePart(current)
       if (hasQuiz) { setQuestionIndex(0); setScreen('quiz') }
@@ -386,18 +392,19 @@ export default function StudentApp({
               <div className="sg-steps-bar">
                 <ol className="sg-steps" aria-label="Lesson parts">
                   {lesson.sections.map((item, index) => {
-                    const done = completedParts.includes(index)
-                    const state = index === current ? 'sg-step-current' : done ? 'sg-step-done' : 'sg-step-upcoming'
+                    // A tick means finished ("Next part" or "Finish" was clicked on it), also on the part being read.
+                    const done = doneParts.includes(index)
+                    const state = `${index === current ? 'sg-step-current' : ''} ${done ? 'sg-step-done' : index === current ? '' : 'sg-step-upcoming'}`
                     return (
                       // `sg-after-done` colours the line leading into this step when the step before it is completed.
-                      <li key={index} className={`${state} ${completedParts.includes(index - 1) ? 'sg-after-done' : ''}`}>
+                      <li key={index} className={`${state} ${doneParts.includes(index - 1) ? 'sg-after-done' : ''}`}>
                         <button
                           aria-current={index === current ? 'step' : undefined}
                           aria-label={`Part ${index + 1}: ${item.title}${done ? ' (completed)' : ''}`}
                           title={item.title}
                           onClick={() => goPart(index)}
                         >
-                          <span className="sg-step-dot" aria-hidden="true">{state === 'sg-step-done' ? '✓' : index + 1}</span>
+                          <span className="sg-step-dot" aria-hidden="true">{done ? '✓' : index + 1}</span>
                           <span className="sg-step-title">{item.title}</span>
                         </button>
                       </li>
@@ -406,7 +413,7 @@ export default function StudentApp({
                 </ol>
                 <span className="sg-step-count">
                   Part {current + 1} of {total}
-                  {completedParts.length > 0 && <b> · {completedParts.length} completed</b>}
+                  {doneParts.length > 0 && <b> · {doneParts.length} completed</b>}
                 </span>
               </div>
               <div className="sg-reader-body">
