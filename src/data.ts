@@ -116,17 +116,18 @@ export const demoData = {
       { id: 'networks', title: 'Networks', topic: 2, hours: 4 },
     ],
   },
+  // score = correct answers in the lesson quiz (out of its question count).
   students: [
-    { id: 1, name: 'Anuki Fernando', initials: 'AF', completion: 100, score: 17, lastActive: 'Today, 10:24', status: 'Completed' },
-    { id: 2, name: 'Binu Jayasinghe', initials: 'BJ', completion: 82, score: 14, lastActive: 'Today, 09:12', status: 'In progress' },
-    { id: 3, name: 'Chamara Silva', initials: 'CS', completion: 64, score: 12, lastActive: 'Yesterday', status: 'In progress' },
-    { id: 4, name: 'Dinithi Perera', initials: 'DP', completion: 100, score: 18, lastActive: 'Yesterday', status: 'Completed' },
-    { id: 5, name: 'Eshan Wijeratne', initials: 'EW', completion: 35, score: 8, lastActive: '22 Nov', status: 'In progress' },
-    { id: 6, name: 'Fathima Rizvi', initials: 'FR', completion: 76, score: 15, lastActive: '21 Nov', status: 'In progress' },
+    { id: 1, name: 'Anuki Fernando', initials: 'AF', completion: 100, score: 11, lastActive: 'Today, 10:24', status: 'Completed' },
+    { id: 2, name: 'Binu Jayasinghe', initials: 'BJ', completion: 82, score: 9, lastActive: 'Today, 09:12', status: 'In progress' },
+    { id: 3, name: 'Chamara Silva', initials: 'CS', completion: 64, score: 6, lastActive: 'Yesterday', status: 'In progress' },
+    { id: 4, name: 'Dinithi Perera', initials: 'DP', completion: 100, score: 12, lastActive: 'Yesterday', status: 'Completed' },
+    { id: 5, name: 'Eshan Wijeratne', initials: 'EW', completion: 35, score: 3, lastActive: '22 Nov', status: 'In progress' },
+    { id: 6, name: 'Fathima Rizvi', initials: 'FR', completion: 76, score: 8, lastActive: '21 Nov', status: 'In progress' },
     { id: 7, name: 'Gayan Rathnayake', initials: 'GR', completion: 0, score: 0, lastActive: '—', status: 'Not started' },
-    { id: 8, name: 'Hiruni De Zoysa', initials: 'HD', completion: 92, score: 16, lastActive: 'Today, 08:40', status: 'In progress' },
+    { id: 8, name: 'Hiruni De Zoysa', initials: 'HD', completion: 92, score: 10, lastActive: 'Today, 08:40', status: 'In progress' },
     { id: 9, name: 'Isuru Bandara', initials: 'IB', completion: 0, score: 0, lastActive: '—', status: 'Not started' },
-    { id: 10, name: 'Janani Abeysekara', initials: 'JA', completion: 48, score: 11, lastActive: '20 Nov', status: 'In progress' },
+    { id: 10, name: 'Janani Abeysekara', initials: 'JA', completion: 48, score: 4, lastActive: '20 Nov', status: 'In progress' },
   ],
   // Grade 8 Maths → Lesson 1 "Powers": all three subparts are published.
   subparts: [

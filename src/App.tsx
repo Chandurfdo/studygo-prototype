@@ -4643,9 +4643,185 @@ function QuizBuilder({
   );
 }
 
-function ProgressPage({ subject, lesson, goBack, goDashboard }: any) {
+type DemoStudent = (typeof demoData.students)[number];
+type QuestionResult = {
+  question: Question;
+  number: number;
+  answered: boolean;
+  correct: boolean;
+  chosen: number | null;
+  hints: number;
+  seconds: number;
+};
+type StudentDetail = {
+  results: QuestionResult[];
+  score: number;
+  answered: number;
+  partsRead: number;
+  readingMin: number;
+  quizMin: number;
+  hints: number;
+};
+
+// Deterministic pseudo-random numbers (mulberry32), so each student's demo data is the same every time.
+const seeded = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+// A student's score in this quiz: the demo score, never more than the quiz has questions.
+const studentScore = (s: DemoStudent, total: number) => Math.min(s.score, total);
+
+// Demo answers for one student, built from their table row (status, completion, score) and the quiz itself:
+// questions are answered in order, easier Bloom's levels are more likely right, and wrong answers pick the
+// option most of the class chose wrongly. Hints and times follow how hard each question was for them.
+function buildStudentDetail(s: DemoStudent, questions: Question[], partCount: number): StudentDetail {
+  const total = questions.length,
+    started = s.status !== "Not started";
+  const answeredCount = !started
+    ? 0
+    : s.status === "Completed"
+      ? total
+      : Math.min(total, Math.max(studentScore(s, total), Math.round((s.completion / 100) * total)));
+  const score = Math.min(studentScore(s, total), answeredCount);
+  const partsRead = !started
+    ? 0
+    : s.status === "Completed"
+      ? partCount
+      : Math.min(partCount, Math.max(1, Math.round((s.completion / 100) * partCount)));
+  const rand = seeded(s.id * 7919);
+  // Rank answered questions from "easiest for this student" to hardest; the first `score` are correct.
+  const difficulty = questions.map((q, i) => (i < answeredCount ? q.level + rand() * 3 : Infinity));
+  const order = difficulty
+    .map((d, i) => [d, i] as const)
+    .filter(([d]) => d !== Infinity)
+    .sort((a, b) => a[0] - b[0])
+    .map(([, i]) => i);
+  const correctSet = new Set(order.slice(0, score));
+  let hints = 0;
+  const results = questions.map((q, i): QuestionResult => {
+    const r = rand();
+    if (i >= answeredCount)
+      return { question: q, number: i + 1, answered: false, correct: false, chosen: null, hints: 0, seconds: 0 };
+    const correct = correctSet.has(i),
+      maxHints = q.hint2 ? 2 : q.hint ? 1 : 0;
+    const used = Math.min(
+      maxHints,
+      correct ? (r < 0.55 + 0.4 * (1 - q.level / 6) ? 0 : r < 0.9 ? 1 : 2) : r < 0.2 ? 0 : r < 0.55 ? 1 : 2,
+    );
+    hints += used;
+    // Wrong answer: the wrong option the class picked most (ties broken by this student's seed).
+    const wrong = q.options
+      .map((_, o) => o)
+      .filter((o) => o !== q.correct)
+      .sort((a, b) => (q.counts[b] ?? 0) - (q.counts[a] ?? 0) || (rand() < 0.5 ? -1 : 1));
+    return {
+      question: q,
+      number: i + 1,
+      answered: true,
+      correct,
+      chosen: correct ? q.correct : (wrong[0] ?? null),
+      hints: used,
+      seconds: Math.round(18 + q.level * 9 + used * 22 + rand() * 40 + (correct ? 0 : 15)),
+    };
+  });
+  const quizSeconds = results.reduce((n, x) => n + x.seconds, 0);
+  return {
+    results,
+    score,
+    answered: answeredCount,
+    partsRead,
+    readingMin: partsRead ? Math.round(partsRead * (4 + rand() * 3)) : 0,
+    quizMin: Math.round(quizSeconds / 60),
+    hints,
+  };
+}
+
+const plainText = (html: string) => {
+  const sup: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "−": "⁻", "-": "⁻", "+": "⁺", n: "ⁿ", m: "ᵐ" };
+  return html
+    .replace(/<sup>(.*?)<\/sup>/g, (_, x: string) => [...x].map((c) => sup[c] ?? c).join(""))
+    .replace(/<[^>]+>/g, "");
+};
+const shortText = (html: string, max = 48) => {
+  const t = plainText(html);
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+};
+const listNames = (names: string[]) =>
+  names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+const formatSeconds = (sec: number) =>
+  sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, "0")}s`;
+
+// AI insights from simple rules: best and weakest Bloom's levels, wrong answers and questions that needed both hints.
+function buildInsights(first: string, d: StudentDetail, parts: string[]) {
+  const levels = demoData.bloomLevels.map((name, i) => {
+    const rs = d.results.filter((r) => r.question.level === i + 1);
+    return {
+      name,
+      total: rs.length,
+      answered: rs.filter((r) => r.answered).length,
+      correct: rs.filter((r) => r.correct).length,
+      hints: rs.reduce((n, r) => n + r.hints, 0),
+    };
+  });
+  const asked = levels.filter((l) => l.answered > 0);
+  const strengths: string[] = [],
+    needs: string[] = [],
+    actions: string[] = [];
+  const perfect = asked.filter((l) => l.correct === l.total);
+  const noHints = perfect.filter((l) => l.hints === 0);
+  if (noHints.length) strengths.push(`Strong at ${listNames(noHints.map((l) => l.name))} – answered all without hints`);
+  const perfectWithHints = perfect.filter((l) => l.hints > 0);
+  if (perfectWithHints.length && strengths.length < 2)
+    strengths.push(`Gets ${listNames(perfectWithHints.map((l) => l.name))} right, with some help from hints`);
+  if (!strengths.length && asked.length) {
+    const best = [...asked].sort((a, b) => b.correct / b.answered - a.correct / a.answered)[0];
+    strengths.push(`Best at ${best.name} – ${best.correct}/${best.total} correct`);
+  }
+  if (d.hints === 0 && d.answered > 0 && strengths.length < 2) strengths.push("Worked through the quiz without using any hints");
+  const wrong = d.results.filter((r) => r.answered && !r.correct);
+  const weakest = [...asked].filter((l) => l.correct < l.answered).sort((a, b) => a.correct / a.answered - b.correct / b.answered);
+  if (weakest.length) {
+    const lvl = weakest[0],
+      example = wrong.find((r) => r.question.level === demoData.bloomLevels.indexOf(lvl.name) + 1);
+    needs.push(
+      `Struggles with ${lvl.name}${example && example.chosen !== null ? ` – chose “${plainText(example.question.options[example.chosen])}” for “${shortText(example.question.text, 40)}”` : ""}`,
+    );
+  }
+  const twoHints = d.results.filter((r) => r.hints >= 2);
+  if (twoHints.length) needs.push(`Needed both hints on ${listNames(twoHints.map((r) => `Q${r.number}`))}`);
+  else if (wrong.length > 1 && needs.length < 2) needs.push(`${wrong.length} wrong answers in total – check the misconceptions in the table`);
+  const unanswered = d.results.filter((r) => !r.answered);
+  if (unanswered.length && needs.length < 2)
+    needs.push(`Hasn't answered ${unanswered.length === 1 ? `Q${unanswered[0].number}` : `Q${unanswered[0].number}–Q${unanswered[unanswered.length - 1].number}`} yet`);
+  if (!needs.length) needs.push("Nothing stands out – every answered question was correct");
+  // Point actions at the lesson part that teaches the weak questions (matched by keywords in the question).
+  const partFor = (html: string) => {
+    const t = plainText(html);
+    const find = (re: RegExp) => parts.find((p) => re.test(p));
+    if (/[⁻]|negative|zero|⁰/i.test(t)) return find(/negative|zero/i);
+    if (/[×÷]|\)|law|simplif/i.test(t)) return find(/law/i);
+    return parts[0];
+  };
+  const weakParts = [...new Set(wrong.map((r) => partFor(r.question.text)).filter(Boolean))] as string[];
+  if (weakParts[0]) actions.push(`Assign practice on ${weakParts[0].toLowerCase()}`);
+  const hintPart = twoHints.length ? partFor(twoHints[0].question.text) : weakParts[1];
+  if (hintPart) actions.push(`Review the ${hintPart} worked example together`);
+  if (unanswered.length && actions.length < 2) actions.push(`Encourage ${first} to finish the quiz`);
+  if (weakest[0] && actions.length < 2) actions.push(`Give ${first} two more ${weakest[0].name} questions`);
+  if (actions.length < 2) actions.push(`Offer ${first} a Create-level challenge question`);
+  if (actions.length < 2) actions.push(`Ask ${first} to explain one answer to a classmate`);
+  return { strengths: strengths.slice(0, 2), needs: needs.slice(0, 2), actions: actions.slice(0, 2), levels };
+}
+
+function ProgressPage({ subject, lesson, quiz, parts, goBack, goDashboard, toast }: any) {
   const [search, setSearch] = useState(""),
-    [sort, setSort] = useState<{ key: string; dir: number }>({ key: "name", dir: 1 });
+    [sort, setSort] = useState<{ key: string; dir: number }>({ key: "name", dir: 1 }),
+    [selectedId, setSelectedId] = useState<number | null>(null);
+  // Students take the published quiz; before it is published, use the teacher's working copy.
+  const questions: Question[] = quiz.published ?? quiz.questions,
+    total = questions.length;
   const students = useMemo(
     () =>
       demoData.students
@@ -4661,25 +4837,46 @@ function ProgressPage({ subject, lesson, goBack, goDashboard }: any) {
   const avg = Math.round(
       demoData.students.reduce((n, s) => n + s.completion, 0) / demoData.students.length,
     ),
-    score = (demoData.students.reduce((n, s) => n + s.score, 0) / demoData.students.length).toFixed(
-      1,
+    score = (
+      demoData.students.reduce((n, s) => n + studentScore(s, total), 0) / demoData.students.length
+    ).toFixed(1);
+  const selected = demoData.students.find((s) => s.id === selectedId);
+  const pageTitle = `${lesson.title} – Student Progress`;
+  if (selected)
+    return (
+      <>
+        <InnerHeader
+          subject={subject.fullName}
+          onBack={() => setSelectedId(null)}
+          goDashboard={goDashboard}
+          goSubject={goBack}
+        >
+          <button onClick={() => setSelectedId(null)}>{pageTitle}</button>
+          <span>/</span>
+          <strong>{selected.name}</strong>
+        </InnerHeader>
+        <StudentDetailPage
+          key={selected.id}
+          student={selected}
+          questions={questions}
+          parts={parts}
+          back={() => setSelectedId(null)}
+          toast={toast}
+        />
+      </>
     );
   return (
     <>
       <InnerHeader
         subject={subject.fullName}
-        lesson={`${lesson.title} – Student Progress`}
+        lesson={pageTitle}
         onBack={goBack}
         goDashboard={goDashboard}
         goSubject={goBack}
       />
       <main className="page progress-page">
-        <div className="section-title">
-          <div>
-            <p className="eyebrow">LEARNING ANALYTICS</p>
-            <h1>Student Progress</h1>
-            <p>Live overview for {lesson.title} · Last updated today</p>
-          </div>
+        <div className="section-title compact-title">
+          <h1>Student Progress</h1>
           <button className="button secondary">Export report</button>
         </div>
         <div className="summary-grid">
@@ -4693,7 +4890,7 @@ function ProgressPage({ subject, lesson, goBack, goDashboard }: any) {
             { label: "Average completion", value: `${avg}%`, note: "+8% this week", icon: "chart" },
             {
               label: "Average quiz score",
-              value: `${score}/18`,
+              value: total ? `${score}/${total}` : "—",
               note: "Class average",
               icon: "check",
             },
@@ -4743,11 +4940,24 @@ function ProgressPage({ subject, lesson, goBack, goDashboard }: any) {
                       </button>
                     </th>
                   ))}
+                  <th aria-label="Open" />
                 </tr>
               </thead>
               <tbody>
                 {students.map((s, i) => (
-                  <tr key={s.id}>
+                  <tr
+                    key={s.id}
+                    className="student-row"
+                    tabIndex={0}
+                    aria-label={`Open ${s.name}'s progress`}
+                    onClick={() => setSelectedId(s.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedId(s.id);
+                      }
+                    }}
+                  >
                     <td>
                       <span className={`avatar av-${i % 5}`}>{s.initials}</span>
                       <strong>{s.name}</strong>
@@ -4761,7 +4971,7 @@ function ProgressPage({ subject, lesson, goBack, goDashboard }: any) {
                       </div>
                     </td>
                     <td>
-                      <strong>{s.score ? `${s.score}/18` : "—"}</strong>
+                      <strong>{s.score && total ? `${studentScore(s, total)}/${total}` : "—"}</strong>
                     </td>
                     <td>{s.lastActive}</td>
                     <td>
@@ -4771,6 +4981,9 @@ function ProgressPage({ subject, lesson, goBack, goDashboard }: any) {
                         {s.status}
                       </span>
                     </td>
+                    <td className="row-chevron" aria-hidden="true">
+                      ›
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -4779,6 +4992,261 @@ function ProgressPage({ subject, lesson, goBack, goDashboard }: any) {
         </section>
       </main>
     </>
+  );
+}
+
+function StudentDetailPage({
+  student,
+  questions,
+  parts,
+  back,
+  toast,
+}: {
+  student: DemoStudent;
+  questions: Question[];
+  parts: string[];
+  back: () => void;
+  toast: (message: string) => void;
+}) {
+  const first = student.name.split(" ")[0],
+    total = questions.length;
+  const detail = useMemo(
+    () => buildStudentDetail(student, questions, parts.length),
+    [student, questions, parts.length],
+  );
+  const insights = useMemo(() => buildInsights(first, detail, parts), [first, detail, parts]);
+  const [sort, setSort] = useState<{ key: "number" | "result" | "hints"; dir: number }>({
+      key: "number",
+      dir: 1,
+    }),
+    [editing, setEditing] = useState(false);
+  const rank = (r: QuestionResult) => (r.correct ? 0 : r.answered ? 1 : 2);
+  const rows = [...detail.results].sort((a, b) => {
+    const v =
+      sort.key === "result"
+        ? rank(a) - rank(b)
+        : sort.key === "hints"
+          ? a.hints - b.hints
+          : a.number - b.number;
+    return (v || a.number - b.number) * (v ? sort.dir : 1);
+  });
+  const sortBy = (key: "number" | "result" | "hints") =>
+    setSort((s) => ({ key, dir: s.key === key ? -s.dir : 1 }));
+  const arrow = (key: string) => (sort.key === key ? (sort.dir === 1 ? "↑" : "↓") : "↕");
+  const statusClass = student.status.toLowerCase().replace(" ", "-");
+  const pct = total ? Math.round((detail.score / total) * 100) : 0;
+  return (
+    <main className="page progress-page student-detail">
+      <button className="sd-back" onClick={back}>
+        ‹ Back to all students
+      </button>
+      <div className="sd-header">
+        <span className={`avatar av-${(student.id - 1) % 5}`}>{student.initials}</span>
+        <div>
+          <h1>{student.name}</h1>
+          <div className="sd-meta">
+            <span>Grade 8</span>
+            <span className={`student-status ${statusClass}`}>{student.status}</span>
+            <span>Last active: {student.lastActive}</span>
+          </div>
+        </div>
+      </div>
+      {student.status === "Not started" ? (
+        <section className="sd-empty">
+          <span>
+            <Icon name="clock" />
+          </span>
+          <h2>{first} hasn’t started this lesson yet.</h2>
+          <button className="button primary" onClick={() => toast(`Reminder sent to ${first}`)}>
+            Send reminder
+          </button>
+        </section>
+      ) : (
+        <>
+          <div className="summary-grid sd-stats">
+            <div className="summary-card sum-2">
+              <span>
+                <Icon name="check" />
+              </span>
+              <div>
+                <small>Quiz score</small>
+                <strong>
+                  {detail.score}/{total}
+                </strong>
+                <em>
+                  {pct}%{detail.answered < total ? ` · ${detail.answered} of ${total} answered` : ""}
+                </em>
+              </div>
+            </div>
+            <div className="summary-card sum-1">
+              <span>
+                <Icon name="book" />
+              </span>
+              <div>
+                <small>Lesson completion</small>
+                <strong>
+                  {detail.partsRead} of {parts.length} parts read
+                </strong>
+                <i className="sd-bar">
+                  <b style={{ width: `${parts.length ? (detail.partsRead / parts.length) * 100 : 0}%` }} />
+                </i>
+              </div>
+            </div>
+            <div className="summary-card sum-0">
+              <span>
+                <Icon name="sparkle" />
+              </span>
+              <div>
+                <small>Average hints per question</small>
+                <strong>{detail.answered ? (detail.hints / detail.answered).toFixed(1) : "0"}</strong>
+                <em>
+                  {detail.hints} {detail.hints === 1 ? "hint" : "hints"} in total
+                </em>
+              </div>
+            </div>
+            <div className="summary-card sum-3">
+              <span>
+                <Icon name="clock" />
+              </span>
+              <div>
+                <small>Time spent</small>
+                <strong>{detail.readingMin + detail.quizMin} min</strong>
+                <em>
+                  reading {detail.readingMin} · quiz {detail.quizMin}
+                </em>
+              </div>
+            </div>
+          </div>
+          <div className="sd-columns">
+            <div className="sd-main">
+              <section className="sd-card">
+                <h2>Bloom’s levels</h2>
+                <div className="sd-levels">
+                  {insights.levels.map((l, i) => (
+                    <div key={l.name} className={`sd-level bloom-${i + 1}`}>
+                      <span>{l.name}</span>
+                      <i>
+                        <b style={{ width: `${l.total ? (l.correct / l.total) * 100 : 0}%` }} />
+                      </i>
+                      <strong>
+                        {l.correct}/{l.total}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <section className="sd-card">
+                <h2>Question breakdown</h2>
+                <div className="table-scroll">
+                  <table className="sd-table">
+                    <thead>
+                      <tr>
+                        <th>
+                          <button onClick={() => sortBy("number")}>
+                            # <span>{arrow("number")}</span>
+                          </button>
+                        </th>
+                        <th>Question</th>
+                        <th>
+                          <button onClick={() => sortBy("result")}>
+                            Result <span>{arrow("result")}</span>
+                          </button>
+                        </th>
+                        <th>Answer chosen</th>
+                        <th>
+                          <button onClick={() => sortBy("hints")}>
+                            Hints <span>{arrow("hints")}</span>
+                          </button>
+                        </th>
+                        <th>Time</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.question.id}>
+                          <td>
+                            <span
+                              className={`sd-qnum bloom-${r.question.level}`}
+                              title={demoData.bloomLevels[r.question.level - 1]}
+                            >
+                              {r.number}
+                            </span>
+                          </td>
+                          <td className="sd-qtext" title={plainText(r.question.text)}>
+                            <MathText text={r.question.text} />
+                          </td>
+                          <td>
+                            {!r.answered ? (
+                              <span className="sd-result none">Not answered</span>
+                            ) : r.correct ? (
+                              <span className="sd-result good">✓ Correct</span>
+                            ) : (
+                              <span className="sd-result bad">✗ Wrong</span>
+                            )}
+                          </td>
+                          <td>
+                            {r.chosen === null ? (
+                              "—"
+                            ) : (
+                              <>
+                                {String.fromCharCode(65 + r.chosen)}.{" "}
+                                <MathText text={r.question.options[r.chosen]} />
+                              </>
+                            )}
+                          </td>
+                          <td>{r.answered ? r.hints : "—"}</td>
+                          <td>{r.answered ? formatSeconds(r.seconds) : "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+            <aside className="sd-insights">
+              <div className="sd-insights-head">
+                <span>
+                  <Icon name="sparkle" size={16} />
+                </span>
+                <div>
+                  <strong>AI insights</strong>
+                  <small>AI suggestion – review before acting</small>
+                </div>
+              </div>
+              {[
+                ["Strengths", insights.strengths],
+                ["Needs improvement", insights.needs],
+                ["Suggested actions", insights.actions],
+              ].map(([title, items]) => (
+                <div key={title as string} className="sd-insight-block">
+                  <h3>{title as string}</h3>
+                  <ul>
+                    {(items as string[]).map((t, i) => (
+                      <li
+                        key={i}
+                        contentEditable={editing}
+                        suppressContentEditableWarning
+                        className={editing ? "editing" : ""}
+                      >
+                        {t}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <div className="sd-insight-actions">
+                <button className="button primary" onClick={() => toast(`Practice sent to ${first}`)}>
+                  Send practice to student
+                </button>
+                <button className="button secondary" onClick={() => setEditing(!editing)}>
+                  {editing ? "Done editing" : "Edit suggestion"}
+                </button>
+              </div>
+            </aside>
+          </div>
+        </>
+      )}
+    </main>
   );
 }
 
@@ -5136,8 +5604,15 @@ export default function App() {
           <ProgressPage
             subject={subject}
             lesson={lesson}
+            quiz={quiz}
+            // Lesson parts students can read (published), without the "Subpart N – " prefix.
+            parts={(subparts.some((sp) => sp.status === "Published")
+              ? subparts.filter((sp) => sp.status === "Published")
+              : subparts
+            ).map((sp) => sp.title.replace(/^Subpart \d+ – /, ""))}
             goBack={goSubject}
             goDashboard={dashboard}
+            toast={toast}
           />
         )}
         {toastMessage && <Toast message={toastMessage} />}
