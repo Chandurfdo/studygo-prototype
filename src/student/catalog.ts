@@ -8,7 +8,10 @@ export type StudentQuestion = {
   correct: number
   hint: string
   explanation: string
-  level: number
+  level: number // Bloom level 1–6
+  bloom?: 'Remember' | 'Understand' | 'Apply' | 'Analyse' | 'Evaluate' | 'Create'
+  why?: string[] // why each option is right or wrong
+  hint2?: string
 }
 
 export type StudentSection = { title: string; html: string }

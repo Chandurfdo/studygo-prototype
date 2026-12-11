@@ -1,5 +1,6 @@
 import { FormEvent, Fragment, useEffect, useRef, useState } from 'react'
-import { StudentLesson, StudentSubject, stripHtml } from './catalog'
+import { StudentLesson, StudentQuestion, StudentSubject, stripHtml } from './catalog'
+import { BLOOM_LEVELS, Bloom } from '../data'
 import './student.css'
 
 type Screen = 'dashboard' | 'subject' | 'content' | 'quiz'
@@ -24,6 +25,10 @@ type ProgressState = {
   hints: Record<string, number[]>
   // Lesson parts (section indexes) the student finished with "Next part" / "Finish". Optional: older saved progress has none.
   completed?: Record<string, number[]>
+  // Hints used per quiz question (lesson id → question number → 0–2).
+  hintCounts?: Record<string, Record<number, number>>
+  // The finished quiz result per lesson (score, time, hints, per-level scores).
+  quizResults?: Record<string, QuizResult>
 }
 
 const emptyProgress: ProgressState = { answers: {}, hints: {} }
@@ -87,37 +92,6 @@ function ProgressBar({ value, color = '#5f67df', compact = false }: { value: num
   )
 }
 
-function Chatbot({ name, lesson, questionHint, isQuiz }: { name: string; lesson: StudentLesson; questionHint?: string; isQuiz: boolean }) {
-  const hello = `Hi ${name}! Ask me about ${lesson.title}, or type 'hint' or 'summary'.`
-  const [input, setInput] = useState('')
-  const [messages, setMessages] = useState<{ from: 'bot' | 'student'; text: string }[]>([{ from: 'bot', text: hello }])
-  useEffect(() => setMessages([{ from: 'bot', text: hello }]), [lesson.id, name])
-  const send = (event?: FormEvent) => {
-    event?.preventDefault()
-    const text = input.trim()
-    if (!text) return
-    const lower = text.toLowerCase()
-    let reply = "Good question! Try re-reading the lesson section on that topic, or type 'hint' for help."
-    if (lower.includes('answer')) reply = "I can't give you the answer, but try the hint! 😊"
-    else if (lower.includes('hint') && isQuiz) reply = questionHint || 'Try looking closely at the question.'
-    else if (lower.includes('summary') && lesson.sections[0])
-      reply = `${lesson.sections[0].title}: ${stripHtml(lesson.sections[0].html).slice(0, 280)}`
-    setMessages((current) => [...current, { from: 'student', text }, { from: 'bot', text: reply }])
-    setInput('')
-  }
-  return (
-    <aside className="sg-chat">
-      <div className="sg-chat-head"><span className="sg-bot-dot" /> <div><strong>Study Buddy</strong><small>Online · here to help</small></div></div>
-      <div className="sg-chat-messages" aria-live="polite">
-        {messages.map((message, index) => <div key={index} className={`sg-message ${message.from}`}>{message.text}</div>)}
-      </div>
-      <form className="sg-chat-input" onSubmit={send}>
-        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask a question..." aria-label="Chat message" />
-        <button aria-label="Send message"><Icon name="send" size={17} /></button>
-      </form>
-    </aside>
-  )
-}
 
 // ---------- Study Buddy (lesson page) ----------
 // Demo answers only (no backend): picked by keyword, using only the part the student is reading.
@@ -289,6 +263,352 @@ function StudyBuddy({
   )
 }
 
+// ---------- Quiz page ----------
+// Saved when the student finishes a quiz; its percentage drives "Quiz · X%" and the 50% unlock rule.
+export type QuizResult = {
+  score: number
+  total: number
+  pct: number
+  seconds: number
+  hints: number
+  levels: Record<string, { correct: number; total: number }>
+  finishedAt: string
+}
+const bloomOf = (q: StudentQuestion): Bloom => q.bloom ?? BLOOM_LEVELS[Math.min(5, Math.max(0, q.level - 1))]
+const bloomClass = (q: StudentQuestion) => `sg-bloom-${BLOOM_LEVELS.indexOf(bloomOf(q)) + 1}`
+const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+const shuffle = <T,>(list: T[]) => {
+  const a = [...list]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+// One question: text, options A–D, hints and feedback. Used by the quiz and the practice round.
+function QuizQuestionCard({
+  q,
+  label,
+  selected,
+  locked,
+  onPick,
+  hintsUsed,
+  onHint,
+  prev,
+  next,
+  footer,
+  finishButton,
+}: {
+  q: StudentQuestion
+  label: string
+  selected: number | undefined
+  locked: boolean
+  onPick: (option: number) => void
+  hintsUsed: number
+  onHint: () => void
+  prev?: () => void
+  next?: () => void
+  footer?: React.ReactNode
+  // Shown in place of the ">" arrow (e.g. "Finish quiz" on the last question).
+  finishButton?: React.ReactNode
+}) {
+  const answered = selected !== undefined
+  const maxHints = q.hint2 ? 2 : 1
+  const [stillStuck, setStillStuck] = useState(false)
+  // 15 seconds after Hint 1 with no answer, offer Hint 2.
+  useEffect(() => {
+    setStillStuck(false)
+    if (hintsUsed !== 1 || maxHints < 2 || answered || locked) return
+    const t = window.setTimeout(() => setStillStuck(true), 15000)
+    return () => window.clearTimeout(t)
+  }, [q, hintsUsed, answered, locked, maxHints])
+  const reason = (i: number) => q.why?.[i] ?? (i === q.correct ? q.explanation : '')
+  const others = q.options.map((_, i) => i).filter((i) => i !== q.correct && reason(i))
+  return (
+    <article className="sg-qcard">
+      <div className="sg-qcard-top">
+        <div className="sg-qcard-meta">
+          <span>{label}</span>
+          <em className={`sg-bloom-tag ${bloomClass(q)}`}>{bloomOf(q)}</em>
+        </div>
+        <div className="sg-qcard-arrows">
+          <button aria-label="Previous question" title="Previous question" disabled={!prev} onClick={prev}><Icon name="back" size={20} /></button>
+          {finishButton ?? <button aria-label="Next question" title="Next question" disabled={!next} onClick={next}><Icon name="arrow" size={20} /></button>}
+        </div>
+      </div>
+      <h2 className="sg-qcard-text"><MathText text={q.text} /></h2>
+      <div className="sg-qcard-body">
+        <div className="sg-qoptions" role="group" aria-label="Answer options">
+          {q.options.map((text, i) => {
+            const state = answered || locked ? (i === q.correct ? 'sg-qopt-correct' : i === selected ? 'sg-qopt-wrong' : 'sg-qopt-dim') : ''
+            return (
+              <button key={i} className={`sg-qopt ${state}`} disabled={answered || locked} onClick={() => onPick(i)}>
+                <b>{letter(i)}</b>
+                <span><MathText text={text} /></span>
+                {(answered || locked) && i === q.correct && <i aria-label="Correct answer">✓</i>}
+                {answered && i === selected && i !== q.correct && <i aria-label="Your answer">✗</i>}
+              </button>
+            )
+          })}
+        </div>
+        <aside className="sg-qside">
+          {hintsUsed === 0 && (
+            <button className="sg-qhint-btn" disabled={answered || locked} onClick={onHint}>I need a hint</button>
+          )}
+          {hintsUsed >= 1 && <div className="sg-qhint"><strong>Hint 1</strong><p><MathText text={q.hint} /></p></div>}
+          {hintsUsed >= 2 && q.hint2 && <div className="sg-qhint"><strong>Hint 2</strong><p><MathText text={q.hint2} /></p></div>}
+          {hintsUsed === 1 && maxHints === 2 && !answered && !locked && (
+            <div className={`sg-qhint-more ${stillStuck ? 'sg-qhint-prompt' : ''}`}>
+              {stillStuck && <span>Still stuck? Want another hint?</span>}
+              <button onClick={onHint}>Show hint 2</button>
+            </div>
+          )}
+          {answered ? (
+            <div className={`sg-qfeedback ${selected === q.correct ? 'sg-qfb-good' : 'sg-qfb-bad'}`} role="status">
+              <strong>{selected === q.correct ? '✓ Correct' : '✗ Incorrect'}</strong>
+              {selected !== q.correct && (
+                <p className="sg-qfb-answer">The correct answer is {letter(q.correct)}: <MathText text={q.options[q.correct]} /></p>
+              )}
+              <p><MathText text={reason(q.correct)} /></p>
+              {others.length > 0 && (
+                <>
+                  <p className="sg-qfb-sub">{selected === q.correct ? 'Why the others are wrong:' : 'Why the other options are wrong:'}</p>
+                  <ul>
+                    {others.map((i) => (
+                      <li key={i}><b>{letter(i)}</b> <MathText text={reason(i)} />{i === selected && <em> (your answer)</em>}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          ) : locked ? (
+            <div className="sg-qfeedback sg-qfb-bad" role="status">
+              <strong>Not answered</strong>
+              <p className="sg-qfb-answer">The correct answer is {letter(q.correct)}: <MathText text={q.options[q.correct]} /></p>
+              <p><MathText text={reason(q.correct)} /></p>
+            </div>
+          ) : null}
+        </aside>
+      </div>
+      {footer && <div className="sg-qcard-foot">{footer}</div>}
+    </article>
+  )
+}
+
+function QuizPage({
+  lesson,
+  answers,
+  hintCounts,
+  result,
+  onAnswer,
+  onHint,
+  onFinish,
+  onBackToLesson,
+}: {
+  lesson: StudentLesson
+  answers: Record<number, SavedAnswer>
+  hintCounts: Record<number, number>
+  result: QuizResult | undefined
+  onAnswer: (index: number, selected: number) => void
+  onHint: (index: number) => void
+  onFinish: (result: QuizResult) => void
+  onBackToLesson: () => void
+}) {
+  const questions = lesson.questions
+  const total = questions.length
+  const firstOpen = Math.max(0, questions.findIndex((_, i) => !answers[i + 1]))
+  const [view, setView] = useState<'quiz' | 'summary' | 'practice'>(result ? 'summary' : 'quiz')
+  const [index, setIndex] = useState(firstOpen)
+  const [reviewing, setReviewing] = useState(false)
+  const startedAt = useRef(Date.now())
+  const [practice, setPractice] = useState<{ order: number[]; at: number; picks: Record<number, number>; hints: Record<number, number>; focus: string } | null>(null)
+  const finished = !!result
+  const answeredCount = Object.keys(answers).length
+
+  const finish = () => {
+    const levels: QuizResult['levels'] = {}
+    let score = 0
+    questions.forEach((q, i) => {
+      const b = bloomOf(q)
+      levels[b] = levels[b] ?? { correct: 0, total: 0 }
+      levels[b].total++
+      if (answers[i + 1]?.correct) { levels[b].correct++; score++ }
+    })
+    const hints = questions.reduce((sum, _, i) => sum + (hintCounts[i + 1] || 0), 0)
+    onFinish({
+      score,
+      total,
+      pct: Math.round((score / total) * 100),
+      seconds: Math.round((Date.now() - startedAt.current) / 1000),
+      hints,
+      levels,
+      finishedAt: new Date().toISOString(),
+    })
+    setReviewing(false)
+    setView('summary')
+  }
+  const wrong = questions.map((_, i) => i).filter((i) => !answers[i + 1]?.correct)
+  const startPractice = () => {
+    const levels = result?.levels ?? {}
+    // Weakest levels: lowest share correct (only levels with a mistake), at most two.
+    const weakest = Object.entries(levels)
+      .filter(([, v]) => v.correct < v.total)
+      .sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total)
+      .slice(0, 2)
+      .map(([name]) => name)
+    const pool = wrong.length ? wrong : questions.map((_, i) => i)
+    setPractice({
+      order: shuffle(pool).slice(0, wrong.length ? pool.length : 6),
+      at: 0,
+      picks: {},
+      hints: {},
+      focus: weakest.length ? weakest.join(', ') : 'mixed review',
+    })
+    setView('practice')
+  }
+
+  if (view === 'summary' && result) {
+    return (
+      <section className="sg-qsummary">
+        <div className="sg-qsummary-top">
+          <div className="sg-qscore">
+            <strong>{result.score} / {result.total}</strong>
+            <span>{result.pct}%</span>
+          </div>
+          <dl className="sg-qstats">
+            <div><dt>Time taken</dt><dd>{mmss(result.seconds)}</dd></div>
+            <div><dt>Hints used</dt><dd>{result.hints}</dd></div>
+            <div><dt>Result</dt><dd>{result.pct >= 50 ? 'Passed' : 'Keep practising'}</dd></div>
+          </dl>
+        </div>
+        <h3>Your Bloom's levels</h3>
+        <div className="sg-qlevels">
+          {BLOOM_LEVELS.filter((b) => result.levels[b]).map((b, i) => {
+            const v = result.levels[b]
+            return (
+              <div key={b} className={`sg-qlevel sg-bloom-${BLOOM_LEVELS.indexOf(b) + 1}`} style={{ animationDelay: `${i * 40}ms` }}>
+                <span>{b}</span>
+                <i role="progressbar" aria-label={`${b}: ${v.correct} of ${v.total}`} aria-valuenow={v.correct} aria-valuemin={0} aria-valuemax={v.total}>
+                  <b style={{ width: `${(v.correct / v.total) * 100}%` }} />
+                </i>
+                <strong>{v.correct}/{v.total}</strong>
+              </div>
+            )
+          })}
+        </div>
+        {wrong.length > 0 && (
+          <>
+            <h3>Review</h3>
+            <ul className="sg-qreview">
+              {wrong.map((i) => (
+                <li key={i}>
+                  <button onClick={() => { setIndex(i); setReviewing(true); setView('quiz') }}>
+                    <span className={`sg-qreview-num ${bloomClass(questions[i])}`}>{i + 1}</span>
+                    <span><MathText text={questions[i].text} /></span>
+                    <small>{answers[i + 1] ? 'Wrong' : 'Not answered'}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <div className="sg-qsummary-actions">
+          <button className="sg-primary-btn" onClick={startPractice}>Practice more questions</button>
+          <button className="sg-outline-btn" onClick={onBackToLesson}>Back to lesson</button>
+        </div>
+      </section>
+    )
+  }
+
+  if (view === 'practice' && practice) {
+    const qi = practice.order[practice.at]
+    const q = questions[qi]
+    const done = Object.keys(practice.picks).length
+    return (
+      <section className="sg-qpractice">
+        <div className="sg-qpractice-banner">
+          <strong>Practice focused on: {practice.focus}</strong>
+          <span>{done} of {practice.order.length} done · practice answers are not saved</span>
+        </div>
+        <QuizQuestionCard
+          key={`p-${practice.at}`}
+          q={q}
+          label={`Practice ${practice.at + 1} of ${practice.order.length}`}
+          selected={practice.picks[practice.at]}
+          locked={false}
+          onPick={(o) => setPractice({ ...practice, picks: { ...practice.picks, [practice.at]: o } })}
+          hintsUsed={practice.hints[practice.at] || 0}
+          onHint={() => setPractice({ ...practice, hints: { ...practice.hints, [practice.at]: Math.min(2, (practice.hints[practice.at] || 0) + 1) } })}
+          prev={practice.at > 0 ? () => setPractice({ ...practice, at: practice.at - 1 }) : undefined}
+          next={practice.at < practice.order.length - 1 ? () => setPractice({ ...practice, at: practice.at + 1 }) : undefined}
+          footer={<button className="sg-outline-btn" onClick={() => setView('summary')}>Back to results</button>}
+        />
+      </section>
+    )
+  }
+
+  const q = questions[Math.min(index, total - 1)]
+  const n = index + 1
+  return (
+    <section className="sg-quiz">
+      <nav className="sg-qnav" aria-label="Questions">
+        <div className="sg-qnav-dots">
+          {questions.map((item, i) => {
+            const a = answers[i + 1]
+            return (
+              <button
+                key={i}
+                className={`sg-qnav-dot ${bloomClass(item)} ${i === index ? 'sg-qnav-current' : ''} ${a ? 'sg-qnav-answered' : ''}`}
+                aria-current={i === index ? 'step' : undefined}
+                aria-label={`Question ${i + 1}, ${bloomOf(item)}${a ? (a.correct ? ', correct' : ', wrong') : ''}`}
+                onClick={() => setIndex(i)}
+              >
+                {i + 1}
+                {a && <i className={a.correct ? 'sg-qnav-ok' : 'sg-qnav-bad'} aria-hidden="true">{a.correct ? '✓' : '✗'}</i>}
+              </button>
+            )
+          })}
+        </div>
+        <div className="sg-qnav-legend">
+          {BLOOM_LEVELS.map((b, i) => <span key={b} className={`sg-bloom-${i + 1}`}><i aria-hidden="true" />{b}</span>)}
+        </div>
+      </nav>
+      <QuizQuestionCard
+        key={index}
+        q={q}
+        label={`Question ${n} of ${total}`}
+        selected={answers[n]?.selected}
+        locked={finished}
+        onPick={(o) => onAnswer(index, o)}
+        hintsUsed={hintCounts[n] || 0}
+        onHint={() => onHint(index)}
+        prev={index > 0 ? () => setIndex(index - 1) : undefined}
+        next={index < total - 1 ? () => setIndex(index + 1) : undefined}
+        // "Finish quiz" replaces the ">" arrow on the last question; once every question is answered
+        // it also shows in the footer on any question.
+        finishButton={
+          !reviewing && !finished && index === total - 1 ? (
+            <button className="sg-primary-btn sg-qfinish" onClick={finish}>Finish quiz</button>
+          ) : undefined
+        }
+        footer={
+          reviewing || finished ? (
+            <button className="sg-primary-btn" onClick={() => { setReviewing(false); setView('summary') }}>Back to results</button>
+          ) : (
+            <>
+              <span className="sg-qcount">{answeredCount} of {total} answered</span>
+              {answeredCount === total && index !== total - 1 && (
+                <button className="sg-primary-btn" onClick={finish}>Finish quiz</button>
+              )}
+            </>
+          )
+        }
+      />
+    </section>
+  )
+}
+
 const BUDDY_OPEN_KEY = 'studygo-buddy-open'
 const BUDDY_WIDTH_KEY = 'studygo-buddy-width'
 const BUDDY_DEFAULT = 380
@@ -310,8 +630,7 @@ export default function StudentApp({
   const [screen, setScreen] = useState<Screen>('dashboard')
   const [subjectId, setSubjectId] = useState(catalog[0]?.id ?? '')
   const [lessonId, setLessonId] = useState('')
-  const [questionIndex, setQuestionIndex] = useState(0)
-  const storageKey = `studygo-student-progress-v2-${userName.toLowerCase()}`
+  const storageKey = `studygo-student-progress-v3-${userName.toLowerCase()}`
   const [progress, setProgress] = useState<ProgressState>(() => {
     try {
       const saved = localStorage.getItem(storageKey)
@@ -413,6 +732,8 @@ export default function StudentApp({
   // Quiz score: correct answers out of all the quiz's questions, as a percentage.
   const quizScore = (l: StudentLesson) => {
     if (!l.questions.length) return 0
+    const saved = progress.quizResults?.[l.id]
+    if (saved) return saved.pct
     const correct = Object.values(progress.answers[l.id] || {}).filter((a) => a.correct).length
     return Math.round((correct / l.questions.length) * 100)
   }
@@ -435,22 +756,31 @@ export default function StudentApp({
     if (!isUnlocked(index)) { setToast(lockMessage(index)); return }
     setLessonId(lessons[index].id); openContent(lessons[index])
   }
-  const answerQuestion = (selected: number) => {
+  const answerQuestion = (index: number, selected: number) => {
     if (!lesson) return
-    const number = questionIndex + 1
-    if (answers[number]) return
-    const updated = { ...answers, [number]: { selected, correct: selected === lesson.questions[questionIndex].correct } }
+    const number = index + 1
+    if (answers[number] || progress.quizResults?.[lesson.id]) return
+    const updated = { ...answers, [number]: { selected, correct: selected === lesson.questions[index].correct } }
     setProgress((current) => ({ ...current, answers: { ...current.answers, [lesson.id]: updated } }))
     // Tell the student when this answer takes their score to 50% and opens the next lesson.
     const correct = (a: Record<string, { correct: boolean }>) => Object.values(a).filter((x) => x.correct).length
     const pass = lesson.questions.length / 2
     if (correct(answers) < pass && correct(updated) >= pass && lessonIndex < lessons.length - 1) setToast(`Lesson ${lessonIndex + 2} unlocked!`)
   }
-  const showHint = () => {
+  // One more hint for a question (at most 2), counted per question.
+  const addHint = (index: number) => {
     if (!lesson) return
-    const shown = progress.hints[lesson.id] || []
-    if (shown.includes(questionIndex + 1)) return
-    setProgress((current) => ({ ...current, hints: { ...current.hints, [lesson.id]: [...shown, questionIndex + 1] } }))
+    const number = index + 1
+    setProgress((current) => {
+      const counts = current.hintCounts?.[lesson.id] || {}
+      const max = lesson.questions[index]?.hint2 ? 2 : 1
+      if ((counts[number] || 0) >= max) return current
+      return { ...current, hintCounts: { ...current.hintCounts, [lesson.id]: { ...counts, [number]: (counts[number] || 0) + 1 } } }
+    })
+  }
+  const saveQuizResult = (result: QuizResult) => {
+    if (!lesson) return
+    setProgress((current) => ({ ...current, quizResults: { ...current.quizResults, [lesson.id]: result } }))
   }
   const completedParts = (lesson && progress.completed?.[lesson.id]) || []
   // Open the reader at the first part the student hasn't completed yet (or the first part if all are done).
@@ -610,15 +940,15 @@ export default function StudentApp({
     const doneParts = [...new Set(completedParts)].filter((i) => i >= 0 && i < total)
     const finish = () => {
       completePart(current)
-      if (hasQuiz) { setQuestionIndex(0); setScreen('quiz') }
+      if (hasQuiz) setScreen('quiz')
       else { setToast('Lesson complete – well done!'); setScreen('subject') }
     }
     body = (
       <>
         {crumbs}
         {lessonHeading(hasQuiz ? (
-          <button className="sg-outline-btn" onClick={() => { setQuestionIndex(0); setScreen('quiz') }}>
-            <Icon name="quiz" size={17} /> Quiz · {lessonProgress(lesson)}% done <Icon name="arrow" size={16} />
+          <button className="sg-outline-btn" onClick={() => setScreen('quiz')}>
+            <Icon name="quiz" size={17} /> Quiz · {progress.quizResults?.[lesson.id] ? `${progress.quizResults[lesson.id].pct}% score` : `${lessonProgress(lesson)}% done`} <Icon name="arrow" size={16} />
           </button>
         ) : (
           <span className="sg-quiz-soon" aria-disabled="true"><Icon name="quiz" size={17} /> Quiz coming soon</span>
@@ -702,73 +1032,24 @@ export default function StudentApp({
       </>
     )
   } else if (screen === 'quiz' && lesson && lesson.questions.length) {
-    const total = lesson.questions.length
-    const q = lesson.questions[Math.min(questionIndex, total - 1)]
-    const result = answers[questionIndex + 1]
-    const answeredCount = Object.keys(answers).length
-    const quizPct = Math.round((answeredCount / total) * 100)
-    const score = Object.values(answers).filter((item) => item.correct).length
-    const hintOpen = (progress.hints[lesson.id] || []).includes(questionIndex + 1)
+    // Study Buddy is not shown on the quiz page.
     body = (
       <>
         {crumbs}
         {lessonHeading(
           <button className="sg-outline-btn" onClick={() => openContent()}><Icon name="back" size={16} /> Back to lesson</button>
         )}
-        <div className="sg-quiz-status"><div><span>{quizPct}% completed</span><ProgressBar value={quizPct} color={subject.color} /></div><strong>Score: {score} / {total}</strong></div>
-        {answeredCount === total && (
-          <div className="sg-results-card">
-            <div><span>Lesson complete</span><h2>You scored {score} / {total}</h2><p>Great work — your progress has been saved.</p></div>
-            <div>
-              <button className="sg-outline-btn" onClick={() => setProgress((c) => ({ ...c, answers: { ...c.answers, [lesson.id]: {} }, hints: { ...c.hints, [lesson.id]: [] } }))}>Retake quiz</button>
-              <button className="sg-primary-btn" onClick={() => setScreen('subject')}>Back to subject</button>
-            </div>
-          </div>
-        )}
-        <div className="sg-quiz-layout">
-          <section>
-            <div className="sg-navigator" aria-label="Questions">
-              {lesson.questions.map((_, index) => {
-                const item = answers[index + 1]
-                return (
-                  <button key={index} aria-label={`Question ${index + 1}${item ? (item.correct ? ', correct' : ', incorrect') : ''}`} onClick={() => setQuestionIndex(index)} className={`${questionIndex === index ? 'sg-current' : ''} sg-group-${Math.floor(index / 3) % 6}`}>
-                    {index + 1}{item && <i className={item.correct ? 'sg-correct' : 'sg-wrong'}>{item.correct ? '✓' : '×'}</i>}
-                  </button>
-                )
-              })}
-            </div>
-            <article className="sg-question-card">
-              <div className="sg-question-top">
-                <div><span>Question {questionIndex + 1} of {total}</span><h2>{questionIndex + 1}. <MathText text={q.text} /></h2></div>
-                <div>
-                  <button aria-label="Previous question" disabled={questionIndex === 0} onClick={() => setQuestionIndex(questionIndex - 1)}><Icon name="back" /></button>
-                  <button aria-label="Next question" disabled={questionIndex === total - 1} onClick={() => setQuestionIndex(questionIndex + 1)}><Icon name="arrow" /></button>
-                </div>
-              </div>
-              <div className="sg-question-content">
-                <div className="sg-options">
-                  {q.options.map((text, i) => {
-                    const isCorrect = q.correct === i
-                    const selected = result?.selected === i
-                    const state = result ? (isCorrect ? 'sg-option-correct' : selected ? 'sg-option-wrong' : '') : ''
-                    return (
-                      <button className={state} disabled={!!result} key={i} onClick={() => answerQuestion(i)}>
-                        <b>{letter(i)}</b><span><MathText text={text} /></span>
-                        {result && isCorrect && <i>✓</i>}{result && selected && !isCorrect && <i>×</i>}
-                      </button>
-                    )
-                  })}
-                </div>
-                <aside className="sg-hint-side">
-                  <button className="sg-hint-btn" onClick={showHint}>I need a hint</button>
-                  {hintOpen && <div className="sg-hint-box"><strong>Hint</strong><p><MathText text={q.hint} /></p></div>}
-                  {result && <div className={`sg-feedback ${result.correct ? 'sg-good' : 'sg-bad'}`}><strong>{result.correct ? '✓ Correct' : '✗ Incorrect'}</strong><p><MathText text={q.explanation} /></p></div>}
-                </aside>
-              </div>
-            </article>
-          </section>
-          <Chatbot name={userName} lesson={lesson} questionHint={q.hint.replace(/<\/?(sup|sub)>/g, '')} isQuiz />
-        </div>
+        <QuizPage
+          key={lesson.id}
+          lesson={lesson}
+          answers={answers}
+          hintCounts={progress.hintCounts?.[lesson.id] || {}}
+          result={progress.quizResults?.[lesson.id]}
+          onAnswer={answerQuestion}
+          onHint={addHint}
+          onFinish={saveQuizResult}
+          onBackToLesson={() => openContent()}
+        />
       </>
     )
   } else {

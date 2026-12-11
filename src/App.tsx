@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { demoData, lessonColors, Status } from "./data";
+import { BLOOM_LEVELS, demoData, lessonColors, Status } from "./data";
 import mathsPattern from "./assets/maths-pattern.png";
 import sciencePattern from "./assets/science-pattern.png";
 import authPhoto from "./assets/auth-classroom.jpg";
@@ -4127,44 +4127,73 @@ function QuestionCard({ question, number, update, remove, duplicate }: any) {
           </label>
           <div className="option-edit">
             {form.options.map((o: string, i: number) => (
-              <label key={i}>
+              <div key={i} className="option-edit-row">
+                <label>
+                  <input
+                    type="radio"
+                    checked={form.correct === i}
+                    onChange={() => setForm({ ...form, correct: i })}
+                  />
+                  <span>{String.fromCharCode(65 + i)}</span>
+                  <input
+                    value={o}
+                    onChange={(e) => {
+                      const options = [...form.options];
+                      options[i] = e.target.value;
+                      setForm({ ...form, options });
+                    }}
+                  />
+                </label>
+                {/* Shown to students after they answer: why this option is right or wrong. */}
                 <input
-                  type="radio"
-                  checked={form.correct === i}
-                  onChange={() => setForm({ ...form, correct: i })}
-                />
-                <span>{String.fromCharCode(65 + i)}</span>
-                <input
-                  value={o}
+                  className="option-why"
+                  aria-label={`Why option ${String.fromCharCode(65 + i)} is ${form.correct === i ? "correct" : "wrong"}`}
+                  placeholder={form.correct === i ? "Why this is correct…" : "Why this is wrong…"}
+                  value={form.why?.[i] ?? ""}
                   onChange={(e) => {
-                    const options = [...form.options];
-                    options[i] = e.target.value;
-                    setForm({ ...form, options });
+                    const why = form.options.map((_: string, k: number) => form.why?.[k] ?? "");
+                    why[i] = e.target.value;
+                    setForm({ ...form, why });
                   }}
                 />
-              </label>
+              </div>
             ))}
           </div>
           <div className="edit-grid">
             <label>
-              Hint
+              Hint 1
               <input
                 value={form.hint}
                 onChange={(e) => setForm({ ...form, hint: e.target.value })}
               />
             </label>
             <label>
-              Bloom level
-              <select
-                value={form.level}
-                onChange={(e) => setForm({ ...form, level: Number(e.target.value) })}
-              >
-                {demoData.bloomLevels.map((x, i) => (
-                  <option value={i + 1} key={x}>
-                    Level {i + 1} – {x}
-                  </option>
-                ))}
-              </select>
+              Hint 2
+              <input
+                value={form.hint2 ?? ""}
+                placeholder="A second, stronger hint"
+                onChange={(e) => setForm({ ...form, hint2: e.target.value })}
+              />
+            </label>
+            <label>
+              Bloom's level
+              {/* `bloom` and `level` stay in step: level is the Bloom number (1–6). */}
+              <span className={`bloom-select bloom-${form.level}`}>
+                <i aria-hidden="true" />
+                <select
+                  value={form.level}
+                  onChange={(e) => {
+                    const level = Number(e.target.value);
+                    setForm({ ...form, level, bloom: BLOOM_LEVELS[level - 1] });
+                  }}
+                >
+                  {BLOOM_LEVELS.map((x, i) => (
+                    <option value={i + 1} key={x}>
+                      Level {i + 1} – {x}
+                    </option>
+                  ))}
+                </select>
+              </span>
             </label>
           </div>
           <label>
@@ -4355,9 +4384,12 @@ function QuizBuilder({
         id: Date.now(),
         level,
         text,
+        bloom: BLOOM_LEVELS[level - 1],
         options: ["Option A", "Option B", "Option C"],
         correct: 0,
+        why: ["", "", ""],
         hint: "Think about the definition of powers.",
+        hint2: "",
         explanation: "Review the worked examples.",
         attempted: 0,
         counts: [0, 0, 0],
@@ -4400,7 +4432,7 @@ function QuizBuilder({
               return (
                 <div className="bloom-group" key={name}>
                   <div className="bloom-heading">
-                    <span>{level}</span>
+                    <span className={`bloom-num bloom-${level}`}>{level}</span>
                     <div>
                       <small>BLOOM LEVEL {level}</small>
                       <h2>{name}</h2>
@@ -4725,7 +4757,7 @@ const starterSubparts = (l: Lesson) =>
 
 // Everything teachers create is saved here, so it is still there after a refresh
 // and when a student logs in on the same device.
-const STORAGE_KEY = "studygo-data-v3";
+const STORAGE_KEY = "studygo-data-v4";
 type SavedData = {
   lessons: Record<string, Lesson[]>;
   subpartsByLesson: Record<string, any[]>;
