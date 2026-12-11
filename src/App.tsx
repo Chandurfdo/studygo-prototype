@@ -5340,11 +5340,14 @@ function StudentDetailPage({
               </span>
               <div>
                 <small>Questions skipped</small>
-                <strong>
-                  {hasQuiz ? detail.skipped.length : "—"}
-                  {detail.skipped.length ? ` – ${detail.skipped.map((n) => `Q${n}`).join(", ")}` : ""}
-                </strong>
-                <em>{!hasQuiz ? "No quiz yet" : detail.skipped.length ? "Counted as not correct" : "No skips"}</em>
+                <strong>{hasQuiz ? detail.skipped.length : "—"}</strong>
+                <em>
+                  {!hasQuiz
+                    ? "No quiz yet"
+                    : detail.skipped.length
+                      ? `${detail.skipped.length === 1 ? "Question" : "Questions"} ${detail.skipped.join(", ")} · counted as not correct`
+                      : "None skipped"}
+                </em>
               </div>
             </div>
           </div>
