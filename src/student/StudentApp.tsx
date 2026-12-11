@@ -884,11 +884,15 @@ export default function StudentApp({
     for (let i = 1; i <= index; i++) if (!passedQuiz(lessons[i - 1])) return false
     return true
   }
-  // The lesson whose quiz is holding a locked lesson back (the first one not yet passed).
+  // Lock text for a locked lesson, by name. The lesson just before is open → it's the one to pass now;
+  // it's locked too → this lesson simply comes after it.
   const lockMessage = (index: number) => {
-    let blocker = 0
-    while (blocker < index - 1 && passedQuiz(lessons[blocker])) blocker++
-    return `Score at least 50% on Lesson ${blocker + 1}'s quiz to unlock`
+    const before = lessons[index - 1]
+    if (!before) return ''
+    if (!isUnlocked(index - 1)) return `Unlocks after ${before.title}`
+    return before.questions.length
+      ? `Score at least 50% on the ${before.title} quiz to unlock`
+      : `Finish ${before.title} to unlock`
   }
 
   const goSubject = (id: string) => { setSubjectId(id); setSearch(''); setSort('lesson'); setScreen('subject') }
